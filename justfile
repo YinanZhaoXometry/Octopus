@@ -1,4 +1,4 @@
-# app — orchestrator.
+# octopus — orchestrator.
 # Keep targets in sync with .github/workflows/ci.yml and AGENTS.md Commands:
 # a change to one lands with the other two in the same commit.
 set shell := ["bash", "-cu"]
@@ -17,16 +17,24 @@ up:
     @echo "up: no backing services yet — rewrite when infra lands" >&2; exit 1
 
 # ALL gates, every stack. Same steps and order as CI. Nonzero on first failure.
-# Today's only gate: scaffold presence. Add lint/typecheck/test when code lands.
+# Gates today (2026-11-23 audit): scaffold + planning-contract presence.
+# Add lint/typecheck/architecture-test when epic-1 lands code.
 spec:
     @set -euo pipefail; \
-    echo "== gate: scaffold-present =="; \
+    echo "== gate: contract-present =="; \
     for f in AGENTS.md \
              docs/agents/workflow.md \
              docs/agents/issue-tracker.md \
              docs/agents/triage-labels.md \
              docs/agents/domain.md \
-             .scratch/phase-1/roadmap.md; do \
+             .scratch/phase-1/roadmap.md \
+             docs/reference/aihot-distillation.md \
+             docs/initiative-intel-command-center/initiative-intel-command-center.md \
+             docs/initiative-intel-command-center/prd-intel-command-center/prd-intel-command-center.md \
+             docs/initiative-intel-command-center/architecture-intel-command-center/architecture-intel-command-center.md \
+             docs/initiative-intel-command-center/ux-intel-command-center/DESIGN.md \
+             docs/initiative-intel-command-center/ux-intel-command-center/EXPERIENCE.md \
+             docs/initiative-intel-command-center/tickets/tickets.toml; do \
         if [ ! -f "$f" ]; then echo "MISSING: $f"; exit 1; fi; \
     done; \
-    echo "spec: green (gate today: scaffold presence only)"
+    echo "spec: green (gate today: scaffold + planning-contract presence)"

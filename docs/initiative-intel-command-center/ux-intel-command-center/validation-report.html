@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>UX Design Validation: Intel Command Center</title>
+<style>
+  :root {
+    --bg: #fafaf9; --surface: #ffffff; --border: #e7e5e4; --text: #1c1917; --muted: #78716c;
+    --verdict-strong: #16a34a; --verdict-adequate: #65a30d; --verdict-thin: #d97706; --verdict-broken: #dc2626;
+    --sev-low: #64748b; --sev-medium: #ca8a04; --sev-high: #ea580c; --sev-critical: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; font-size: 15px; }
+  .container { max-width: 960px; margin: 0 auto; padding: 32px 24px 64px; }
+  header.report-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+  .title h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .title .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .synthesis { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--muted); border-radius: 8px; padding: 18px 22px; margin-bottom: 24px; font-size: 15.5px; }
+  .synthesis p { margin: 0 0 10px; } .synthesis p:last-child { margin-bottom: 0; }
+  .dimension-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 24px; }
+  .dim-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+  .dim-card .dim-name { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .dim-card .dim-verdict { font-size: 14px; font-weight: 600; }
+  section.dimension, section.reviewer-section { margin-bottom: 14px; }
+  section.dimension details, section.reviewer-section details { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  section summary { padding: 14px 20px; cursor: pointer; user-select: none; list-style: none; display: flex; align-items: center; gap: 12px; }
+  section summary::-webkit-details-marker { display: none; }
+  section summary::before { content: "▸"; display: inline-block; color: var(--muted); transition: transform 0.15s ease; }
+  section details[open] summary::before { transform: rotate(90deg); }
+  section summary h2 { display: inline; margin: 0; font-size: 16px; font-weight: 600; flex: 1; }
+  .verdict-pill { font-size: 11px; padding: 3px 10px; border-radius: 999px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: white; }
+  .verdict-strong { background: var(--verdict-strong); } .verdict-adequate { background: var(--verdict-adequate); } .verdict-thin { background: var(--verdict-thin); } .verdict-broken { background: var(--verdict-broken); }
+  .dim-body { padding: 4px 20px 18px; } .dim-judgment { color: var(--text); font-size: 14.5px; } .dim-judgment p { margin: 0 0 10px; }
+  .findings-list { padding: 0 20px 4px; }
+  article.finding { padding: 14px 0; border-top: 1px solid var(--border); } article.finding:first-child { border-top: none; }
+  article.finding header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .badge { font-size: 10.5px; padding: 3px 8px; border-radius: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; line-height: 1.4; }
+  .badge-sev-low { background: rgba(100,116,139,.12); color: var(--sev-low); } .badge-sev-medium { background: rgba(202,138,4,.14); color: var(--sev-medium); } .badge-sev-high { background: rgba(234,88,12,.14); color: var(--sev-high); } .badge-sev-critical { background: rgba(220,38,38,.14); color: var(--sev-critical); }
+  .finding-title { margin: 0; font-size: 15px; font-weight: 500; flex: 1; min-width: 200px; }
+  .finding-location { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; color: var(--muted); }
+  .finding-note, .finding-fix { margin-top: 6px; font-size: 14px; } .finding-fix strong { color: var(--muted); font-weight: 500; }
+  .fixed-tag { font-size: 11px; color: var(--verdict-strong); font-weight: 600; margin-left: 6px; }
+  .reviewer-source { font-size: 12px; color: var(--muted); font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .mechanical { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; margin-top: 24px; font-size: 14px; }
+  .mechanical h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .mechanical ul { margin: 0; padding-left: 20px; } .mechanical li { margin-bottom: 4px; color: var(--text); }
+  footer.report-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  footer .meta { display: flex; gap: 24px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header class="report-header">
+      <div class="title">
+        <h1>个人情报指挥中心 — UX Design Validation Report</h1>
+        <div class="subtitle">ux-intel-command-center/DESIGN.md + EXPERIENCE.md</div>
+      </div>
+    </header>
+
+    <div class="synthesis">
+      <p><strong>rubric 总评：adequate —— 形态优秀、承重决定有三处漏提交。</strong>两 spine 紧贴 shadcn 示例形态：DESIGN 八章节序锁定、EXPERIENCE 必备节齐全、旅程名与 PRD §2.3 逐字一致、全部 token 引用可解析、术语零漂移。但 Pass 1 揪出三个下游必踩的洞：R8 推送的载荷与跳转行为未落 spine、卡片流构成在 PRD 与 mock 冲突处未裁决、亮色态承诺下 budget-warn 无亮色变体（白底 1.9:1 直接破 AA）。</p>
+      <p><strong>可用性镜头显著改变画面：needs-revision（1 critical + 5 high）。</strong>键盘模型停留在英文桌面假设——IME 组合输入会吞掉 s/x/n 且焦点作用域未定义，对中文用户"键盘一等公民"不成立；搁置无撤销、角标"路过即归零"、亮色语义色破 AA、aria-live 去抖无效，均须在实现前修订。</p>
+      <p><strong>Finalize 处置：全部 critical/high 与绝大多数 medium 已当场修复</strong>（IME 与焦点作用域规则、搁置撤销 u、已读弱化+标记未读恢复、语义色 -ink 配对全覆盖、60s 合并播报、卡片流构成裁决、Flow 4/5 补 R5/R8、白盒抽屉补粗筛词表与快捷操作建议、归档恢复入口落设置、fontFeatureSettings 移出非法键、mock 变量名漂移修正）。修复明细见 .memlog.md 与双 spine 现文。</p>
+    </div>
+
+    <div class="dimension-summary">
+      <div class="dim-card"><div class="dim-name">1. Flow coverage</div><div class="dim-verdict" style="color: var(--verdict-adequate)">adequate</div></div>
+      <div class="dim-card"><div class="dim-name">2. Token completeness</div><div class="dim-verdict" style="color: var(--verdict-adequate)">adequate</div></div>
+      <div class="dim-card"><div class="dim-name">3. Component coverage</div><div class="dim-verdict" style="color: var(--verdict-adequate)">adequate</div></div>
+      <div class="dim-card"><div class="dim-name">4. State coverage</div><div class="dim-verdict" style="color: var(--verdict-adequate)">adequate</div></div>
+      <div class="dim-card"><div class="dim-name">5. Visual reference coverage</div><div class="dim-verdict" style="color: var(--verdict-adequate)">adequate</div></div>
+      <div class="dim-card"><div class="dim-name">6. Bloat &amp; overspecification</div><div class="dim-verdict" style="color: var(--verdict-strong)">strong</div></div>
+      <div class="dim-card"><div class="dim-name">7. Inheritance discipline</div><div class="dim-verdict" style="color: var(--verdict-strong)">strong</div></div>
+      <div class="dim-card"><div class="dim-name">8. Shape fit</div><div class="dim-verdict" style="color: var(--verdict-strong)">strong</div></div>
+    </div>
+
+    <section class="dimension"><details><summary><h2>1. Flow coverage</h2><span class="verdict-pill verdict-adequate">adequate</span></summary>
+      <div class="dim-body"><div class="dim-judgment"><p>UJ-1~3 与 PRD §2.3 逐字对应且质量高；R5/R7/R8 原无 flow，R3 归档恢复子句缺。</p></div></div>
+      <div class="findings-list">
+        <article class="finding"><header><span class="badge badge-sev-high">high</span><h3 class="finding-title">R8 推送无 Key Flow，载荷与跳转行为未提交</h3><span class="finding-location">EXPERIENCE IA/Key Flows</span></header><div class="finding-fix"><strong>Fix:</strong> 增 Flow 4 + 深链规格。</div><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-high">high</span><h3 class="finding-title">卡片流构成未裁决（PRD vs mock 冲突）</h3><span class="finding-location">EXPERIENCE IA / intel-card</span></header><div class="finding-fix"><strong>Fix:</strong> IA 增"卡片流构成（裁决）"。</div><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-medium">medium</span><h3 class="finding-title">R7 预算触顶/Backfill×预算暂停态缺</h3><span class="finding-location">State Patterns</span></header><div class="finding-fix"><strong>Fix:</strong> Backfill 行补"预算暂停，次日续跑"子句。</div><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-medium">medium</span><h3 class="finding-title">R5 源管理无专属旅程</h3><span class="finding-location">Key Flows</span></header><div class="finding-fix"><strong>Fix:</strong> 增 Flow 5（紧凑）。</div><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-medium">medium</span><h3 class="finding-title">归档幕僚恢复无 IA 着陆，Backfill 禁用态未声明</h3><span class="finding-location">IA / Component Patterns</span></header><div class="finding-fix"><strong>Fix:</strong> 设置页增"已归档幕僚管理"；抽屉行补禁用态。</div><span class="fixed-tag">✓ 已修</span></article>
+      </div>
+    </details></section>
+
+    <section class="dimension"><details><summary><h2>2. Token completeness</h2><span class="verdict-pill verdict-adequate">adequate</span></summary>
+      <div class="dim-body"><div class="dim-judgment"><p>YAML 12 引用全解析、hex 全合法、暗色 AA 全过；缺口在亮色语义色与 spec 键集。</p></div></div>
+      <div class="findings-list">
+        <article class="finding"><header><span class="badge badge-sev-high">high</span><h3 class="finding-title">budget-warn 无亮色变体（白底 1.9:1 双破 AA）</h3><span class="finding-location">DESIGN colors/budget-meter</span></header><div class="finding-fix"><strong>Fix:</strong> 增 budget-warn-ink #8A5A00 并接入。</div><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-medium">medium</span><h3 class="finding-title">health-bad 无亮色变体（3.2:1）</h3><span class="finding-location">DESIGN colors</span></header><div class="finding-fix"><strong>Fix:</strong> 增 health-bad-ink #B3261E。</div><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-medium">medium</span><h3 class="finding-title">fontFeatureSettings 越出 spec 键子集，resolver 会静默丢 tnum</h3><span class="finding-location">DESIGN frontmatter</span></header><div class="finding-fix"><strong>Fix:</strong> 移出键集，Typography 正文声明为组件级实现要求。</div><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-low">low</span><h3 class="finding-title">priority-foreground 悬空 token</h3><span class="finding-location">DESIGN colors</span></header><div class="finding-fix"><strong>Fix:</strong> 删除。</div><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-low">low</span><h3 class="finding-title">对比度声明不全且 priority-ink 数值偏低（实算 5.4:1）</h3><span class="finding-location">EXPERIENCE A11y</span></header><div class="finding-fix"><strong>Fix:</strong> 七组实算值全量声明。</div><span class="fixed-tag">✓ 已修</span></article>
+      </div>
+    </details></section>
+
+    <section class="dimension"><details><summary><h2>3. Component coverage</h2><span class="verdict-pill verdict-adequate">adequate</span></summary>
+      <div class="dim-body"><div class="dim-judgment"><p>双栖组件均有实规则；缺口为 hotkey-hint 行为行与两个继承组件的视觉归属。</p></div></div>
+      <div class="findings-list">
+        <article class="finding"><header><span class="badge badge-sev-medium">medium</span><h3 class="finding-title">hotkey-hint 缺 EXPERIENCE 行为行</h3><span class="finding-location">Component Patterns</span></header><div class="fixed-tag">✓ 已修</div></article>
+        <article class="finding"><header><span class="badge badge-sev-low">low</span><h3 class="finding-title">加载更多/源健康行无 DESIGN 视觉归属</h3><span class="finding-location">DESIGN Components</span></header><div class="finding-fix"><strong>Fix:</strong> 继承清单点名。</div><span class="fixed-tag">✓ 已修</span></article>
+      </div>
+    </details></section>
+
+    <section class="dimension"><details><summary><h2>4. State coverage</h2><span class="verdict-pill verdict-adequate">adequate</span></summary>
+      <div class="dim-body"><div class="dim-judgment"><p>主表面状态齐；缺口集中在灵感库/源管理空态、零幕僚首启、保存失败。</p></div></div>
+      <div class="findings-list">
+        <article class="finding"><header><span class="badge badge-sev-medium">medium</span><h3 class="finding-title">灵感库空态缺失</h3><span class="finding-location">State Patterns</span></header><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-medium">medium</span><h3 class="finding-title">零战区首启态缺失（首启必经）</h3><span class="finding-location">State Patterns</span></header><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-medium">medium</span><h3 class="finding-title">源管理空态缺失（A1 首启零源必经）</h3><span class="finding-location">State Patterns</span></header><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-low">low</span><h3 class="finding-title">幕僚保存失败态未覆盖</h3><span class="finding-location">State Patterns</span></header><span class="fixed-tag">✓ 已修</span></article>
+      </div>
+    </details></section>
+
+    <section class="dimension"><details><summary><h2>5. Visual reference coverage</h2><span class="verdict-pill verdict-adequate">adequate</span></summary>
+      <div class="dim-body"><div class="dim-judgment"><p>两 mock 被链且内容与 spine 高度一致，无孤儿；唯一问题是链接路径不可解析。</p></div></div>
+      <div class="findings-list">
+        <article class="finding"><header><span class="badge badge-sev-medium">medium</span><h3 class="finding-title">引用 mockups/ 但文件实在 .working/</h3><span class="finding-location">EXPERIENCE IA</span></header><div class="finding-fix"><strong>Fix:</strong> 已提升两 HTML 至 mockups/。</div><span class="fixed-tag">✓ 已修</span></article>
+      </div>
+    </details></section>
+
+    <section class="dimension"><details><summary><h2>6. Bloat &amp; overspecification</h2><span class="verdict-pill verdict-strong">strong</span></summary>
+      <div class="dim-body"><div class="dim-judgment"><p>全表驱动、无需求复述、无下游不会读的章节；像素级规格均为 token 覆盖不到的组件级决定。</p></div></div>
+      <div class="findings-list">
+        <article class="finding"><header><span class="badge badge-sev-low">low</span><h3 class="finding-title">断点降级行为两处重复（接受低成本冗余）</h3><span class="finding-location">DESIGN Layout / EXPERIENCE Responsive</span></header><span class="fixed-tag">接受现状</span></article>
+      </div>
+    </details></section>
+
+    <section class="dimension"><details><summary><h2>7. Inheritance discipline</h2><span class="verdict-pill verdict-strong">strong</span></summary>
+      <div class="dim-body"><div class="dim-judgment"><p>sources 全解析；UJ 名逐字；术语零漂移；组件名跨文件一致。</p></div></div>
+      <div class="findings-list">
+        <article class="finding"><header><span class="badge badge-sev-low">low</span><h3 class="finding-title">FR 编号张冠李戴一处（FR-4 应为 FR-11）</h3><span class="finding-location">EXPERIENCE theater-tab</span></header><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-low">low</span><h3 class="finding-title">hotkey-hint 以"快捷键提示"指称未用组件名</h3><span class="finding-location">EXPERIENCE Responsive</span></header><span class="fixed-tag">✓ 已修</span></article>
+      </div>
+    </details></section>
+
+    <section class="dimension"><details><summary><h2>8. Shape fit</h2><span class="verdict-pill verdict-strong">strong</span></summary>
+      <div class="dim-body"><div class="dim-judgment"><p>DESIGN 八章节序锁定；EXPERIENCE 必备+触发节齐全且同序；frontmatter 形态一致。无 findings。</p></div></div>
+    </details></section>
+
+    <section class="reviewer-section"><details><summary><h2>可用性对抗审查</h2><span class="reviewer-source">review-usability.md</span></summary>
+      <div class="dim-body"><div class="dim-judgment"><p><strong>Verdict: needs-revision（1 critical / 5 high / 4 medium / 5 low）</strong>——键盘模型停留在英文桌面假设；全部 critical/high 已修。</p></div></div>
+      <div class="findings-list">
+        <article class="finding"><header><span class="badge badge-sev-critical">critical</span><h3 class="finding-title">IME 组合输入吞掉 s/x/n/? 且焦点作用域未定义</h3><span class="finding-location">Interaction Primitives</span></header><div class="finding-fix"><strong>Fix:</strong> isComposing 守卫 + 文本焦点作用域规则 + Esc 例外。</div><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-high">high</span><h3 class="finding-title">搁置无撤销，误触即静默丢失</h3><span class="finding-location">intel-card</span></header><div class="finding-fix"><strong>Fix:</strong> toast + 5s 内 u 撤销。</div><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-high">high</span><h3 class="finding-title">角标可被扫键伪造清零，UJ-1 climax 失效</h3><span class="finding-location">theater-tab</span></header><div class="finding-fix"><strong>Fix:</strong> 已读=弱化非消失 + ⚙"标记本战区全部未读"恢复。</div><span class="fixed-tag">✓ 已修</span></article>
+        <article class="finding"><header><span class="badge badge-sev-high">high</span><h3 class="finding-title">亮色一等公民未兑现（语义色 AA 失败）</h3><span class="finding-location">DESIGN colors</span></header><div class="fixed-tag">✓ 已修（-ink 全配对）</div></article>
+        <article class="finding"><header><span class="badge badge-sev-high">high</span><h3 class="finding-title">aria-live 去抖 5s &lt; 轮询 30s 等于没去抖</h3><span class="finding-location">Accessibility Floor</span></header><div class="finding-fix"><strong>Fix:</strong> 60s 合并播报 + 卡片流焦点态抑制。</div><span class="fixed-tag">✓ 已修</span></article>
+      </div>
+    </details></section>
+
+    <div class="mechanical">
+      <h3>Mechanical notes</h3>
+      <ul>
+        <li>token 引用解析：12 个 YAML 引用 + EXPERIENCE 正文引用全解析，无断链。</li>
+        <li>UJ-1/2/3 与 PRD §2.3 字节级一致。</li>
+        <li>mock 与 spine 的 token 漂移已修（--priority-ink 改名 --priority）；mock 自定义底盘色与"30 秒前更新"指示——前者为 mock 修饰（spine-wins），后者已升格入 spine（流头部摘要行）。</li>
+        <li>status 键在 Finalize 同步转 final。</li>
+      </ul>
+    </div>
+
+    <footer class="report-footer">
+      <div class="meta">
+        <span>Rubric: review-rubric.md · 可用性: review-usability.md · 调和: reconcile-ticket.md</span>
+        <span>Generated: 2026-11-23</span>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

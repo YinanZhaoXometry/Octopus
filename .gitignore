@@ -3,3 +3,5 @@ node_modules/
 .env
 .env.*
 !.env.example
+# BMAD 按机器生成的技能快照（含本机绝对路径），技能运行时自动重建
+_bmad/render/

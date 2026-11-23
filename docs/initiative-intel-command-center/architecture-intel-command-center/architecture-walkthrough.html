@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>架构漫游 — 个人情报指挥中心</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#11161d; --panel2:#161d26; --line:#243040;
+    --ink:#dbe4ee; --dim:#8496a8; --accent:#4cc38a; --accent2:#5aa9e6;
+    --warn:#e5b567; --crit:#e06c75; --tag:#1d2733;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font:15px/1.75 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;padding:32px 20px 80px}
+  .wrap{max-width:1080px;margin:0 auto}
+  header{border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:28px}
+  h1{font-size:26px;letter-spacing:.5px}
+  h1 .en{color:var(--dim);font-size:15px;font-weight:400;margin-left:10px}
+  .meta{color:var(--dim);font-size:13px;margin-top:6px}
+  h2{font-size:19px;margin:40px 0 14px;color:var(--accent2);display:flex;align-items:center;gap:10px}
+  h2 .n{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);color:var(--accent);font-size:13px}
+  h3{font-size:15px;margin:18px 0 8px;color:var(--ink)}
+  p{margin:8px 0;color:var(--ink)}
+  .dim{color:var(--dim)}
+  .lead{font-size:16px;max-width:860px}
+  nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
+  nav.toc a{color:var(--dim);text-decoration:none;font-size:13px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+  nav.toc a:hover{color:var(--accent);border-color:var(--accent)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:14px 0}
+  .grid{display:grid;gap:12px}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  .card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card b{color:var(--accent)}
+  .card .ad{font-size:12px;color:var(--accent2);letter-spacing:.5px}
+  .card p{font-size:13.5px;line-height:1.65;color:var(--ink)}
+  .pill{display:inline-block;font-size:11.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:1px 8px;margin:2px 3px 2px 0;background:var(--tag)}
+  .pill.ok{color:var(--accent);border-color:rgba(76,195,138,.4)}
+  .pill.warn{color:var(--warn);border-color:rgba(229,181,103,.4)}
+  svg{max-width:100%;height:auto;display:block;margin:6px auto}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:10px 0}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);color:var(--dim);font-weight:600}
+  code{font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--tag);border-radius:5px;padding:1px 6px;color:var(--warn)}
+  .stage{display:flex;gap:0;flex-wrap:wrap;align-items:stretch;margin:12px 0}
+  .stage .s{flex:1;min-width:110px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 8px;text-align:center;position:relative;font-size:13px}
+  .stage .s small{display:block;color:var(--dim);font-size:11px;margin-top:4px;line-height:1.5}
+  .stage .arr{display:flex;align-items:center;color:var(--accent);padding:0 4px;font-weight:700}
+  .life{counter-reset:step}
+  .life li{list-style:none;position:relative;padding:10px 0 10px 46px;border-left:2px solid var(--line);margin-left:14px}
+  .life li::before{counter-increment:step;content:counter(step);position:absolute;left:-13px;top:12px;width:24px;height:24px;border-radius:50%;background:var(--panel2);border:1px solid var(--accent);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px}
+  .life .gov{color:var(--accent2);font-size:12px}
+  footer{margin-top:52px;padding-top:16px;border-top:1px solid var(--line);color:var(--dim);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>架构漫游<span class="en">Intel Command Center · Architecture Walkthrough</span></h1>
+  <div class="meta">2026-11-23 · 依据 <b>architecture-intel-command-center.md</b>（spine v2，18 条 AD：16 条经 4 镜头审查 + AD-17/18 为 AIHOT 蒸馏采纳）· 快速通道产出</div>
+  <nav class="toc">
+    <a href="#paradigm">范式</a><a href="#topo">系统拓扑</a><a href="#life">一条情报的一生</a>
+    <a href="#ads">18 条不变量</a><a href="#data">数据骨架</a><a href="#deploy">部署与成本</a><a href="#journey">审查之旅</a>
+  </nav>
+</header>
+
+<!-- 1 范式 -->
+<section id="paradigm">
+  <h2><span class="n">1</span>一句话范式</h2>
+  <p class="lead"><b>模块化单体</b>：一个 Next.js 应用 + 一个 worker 进程、一个代码库四个模块；核心域是 <b>pipes-and-filters 流水线，SQLite 作为级间缓冲</b>——每个阶段都是"从库里领活、干完写回"的幂等变换器，不存在内存队列，崩溃重启后自然续跑。</p>
+  <div class="grid g4" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+    <div class="card"><b>command</b><p>指挥台：战区/角标/卡片/偏好。只读为主，唯一的"写动作"是投递 job 行与标记已读。</p></div>
+    <div class="card"><b>roles</b><p>幕僚域：配置、参谋长生成、白盒校验、热键。rules 三件套是唯一事实源。</p></div>
+    <div class="card"><b>pipeline</b><p>七个阶段的流水线 + 调度 + job 领取。系统的心脏，唯一的状态推进者。</p></div>
+    <div class="card"><b>sources</b><p>信息源：纯订阅配置面。运行时健康数据独立成表，由流水线写。</p></div>
+  </div>
+  <p class="dim" style="margin-top:10px">设计立场：单用户自部署，一切为"少部件、可恢复、可解释"服务——没有 Redis、没有消息队列、没有微服务。</p>
+</section>
+
+<!-- 2 拓扑 -->
+<section id="topo">
+  <h2><span class="n">2</span>系统拓扑</h2>
+  <div class="panel">
+  <svg viewBox="0 0 960 400" xmlns="http://www.w3.org/2000/svg" font-size="13">
+    <defs>
+      <marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#4cc38a"/></marker>
+      <marker id="ar2" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#5aa9e6"/></marker>
+    </defs>
+    <!-- app 容器 -->
+    <rect x="20" y="30" width="400" height="180" rx="12" fill="#161d26" stroke="#243040"/>
+    <text x="40" y="55" fill="#8496a8">docker: app 服务（Next.js server）</text>
+    <rect x="40" y="70" width="170" height="56" rx="8" fill="#11161d" stroke="#243040"/><text x="125" y="94" fill="#dbe4ee" text-anchor="middle">command</text><text x="125" y="112" fill="#8496a8" text-anchor="middle" font-size="11">战区·角标·轮询</text>
+    <rect x="230" y="70" width="170" height="56" rx="8" fill="#11161d" stroke="#243040"/><text x="315" y="94" fill="#dbe4ee" text-anchor="middle">roles</text><text x="315" y="112" fill="#8496a8" text-anchor="middle" font-size="11">幕僚工厂·白盒</text>
+    <rect x="40" y="140" width="360" height="52" rx="8" fill="#11161d" stroke="#243040"/><text x="220" y="164" fill="#dbe4ee" text-anchor="middle">sources（订阅配置）</text><text x="220" y="181" fill="#8496a8" text-anchor="middle" font-size="11">健康度在 source_health（pipeline 写）</text>
+    <!-- worker 容器 -->
+    <rect x="540" y="30" width="400" height="180" rx="12" fill="#161d26" stroke="#243040"/>
+    <text x="560" y="55" fill="#8496a8">docker: worker 服务（同镜像，entry=worker）</text>
+    <rect x="560" y="70" width="360" height="40" rx="8" fill="#11161d" stroke="#243040"/><text x="740" y="95" fill="#dbe4ee" text-anchor="middle">node-cron 扫描 + job 原子领取（租约回收）</text>
+    <rect x="560" y="122" width="360" height="70" rx="8" fill="#11161d" stroke="#4cc38a"/>
+    <text x="740" y="145" fill="#4cc38a" text-anchor="middle">pipeline 七阶段</text>
+    <text x="740" y="165" fill="#dbe4ee" text-anchor="middle" font-size="12">抓取→清洗→去重→聚合→粗筛→评估→通知</text>
+    <text x="740" y="182" fill="#8496a8" text-anchor="middle" font-size="11">幂等变换器 · state-in-DB</text>
+    <!-- DB -->
+    <rect x="280" y="270" width="400" height="70" rx="10" fill="#0b0f14" stroke="#5aa9e6"/>
+    <text x="480" y="298" fill="#5aa9e6" text-anchor="middle">SQLite（WAL · busy_timeout 5s）</text>
+    <text x="480" y="320" fill="#8496a8" text-anchor="middle" font-size="12">jobs · raw_entries · items · evaluations · notifications · roles · usage_log …</text>
+    <!-- ports/ext -->
+    <rect x="740" y="270" width="200" height="70" rx="10" fill="#11161d" stroke="#243040"/>
+    <text x="840" y="294" fill="#dbe4ee" text-anchor="middle">ports（唯一出口）</text>
+    <text x="840" y="314" fill="#8496a8" text-anchor="middle" font-size="11">LLM · embedding · fetch · push</text>
+    <text x="840" y="329" fill="#8496a8" text-anchor="middle" font-size="11">+ usage 计量（AD-7）</text>
+    <rect x="20" y="270" width="200" height="70" rx="10" fill="#11161d" stroke="#243040"/>
+    <text x="120" y="294" fill="#dbe4ee" text-anchor="middle">外部世界</text>
+    <text x="120" y="314" fill="#8496a8" text-anchor="middle" font-size="11">DeepSeek · 智谱 embedding-3</text>
+    <text x="120" y="329" fill="#8496a8" text-anchor="middle" font-size="11">站点 · Web Push</text>
+    <!-- 连线 -->
+    <path d="M 220 120 L 350 120 L 350 270" stroke="#5aa9e6" fill="none" marker-end="url(#ar2)"/>
+    <path d="M 640 210 L 610 270" stroke="#5aa9e6" fill="none" marker-end="url(#ar2)"/>
+    <path d="M 680 270 L 680 210" stroke="#5aa9e6" fill="none" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+    <text x="695" y="245" fill="#8496a8" font-size="11">领取 job</text>
+    <path d="M 900 192 L 900 270" stroke="#4cc38a" fill="none" marker-end="url(#ar)"/>
+    <path d="M 740 305 L 220 305" stroke="#4cc38a" fill="none" marker-end="url(#ar)"/>
+    <text x="490" y="360" fill="#8496a8" font-size="11" text-anchor="middle">指挥官（浏览器）↔ app：30 秒轻量轮询角标/警示（AD-15）</text>
+    <path d="M 120 270 L 120 210 L 40 210 L 40 120" stroke="#5aa9e6" fill="none" marker-end="url(#ar2)" opacity="0"/>
+  </svg>
+  </div>
+  <p class="dim">两个服务共享同一个 SQLite 卷。Web 永远不直接驱动流水线——它只能 <code>INSERT</code> job 行（AD-2），消费与推进全在 worker。</p>
+</section>
+
+<!-- 3 一生 -->
+<section id="life">
+  <h2><span class="n">3</span>一条情报的一生（漫游主线）</h2>
+  <p>跟着一条 HN 讨论从被抓取到推送进"独立开发"战区，每一站标注治理它的不变量：</p>
+  <div class="panel">
+  <ol class="life">
+    <li><b>抓取</b>：fetcher port 尊重 robots、拦截私网解析（SSRF 边界）。产出 <code>raw_entries</code> 行。<span class="gov">AD-8 · AD-11(fetch.tick)</span></li>
+    <li><b>清洗</b>：readability 剥离脚本/导航，正文按纯数据对待——渲染转义、永不进指令位。<span class="gov">AD-10</span></li>
+    <li><b>去重</b>：<code>sha256(规范化URL)</code> 唯一索引天然幂等，规范化规则全库仅一处实现。<span class="gov">AD-6</span></li>
+    <li><b>聚合</b>：embedding 相似度发现 Reddit 上另一篇同事件报道 → 并入同一 <code>item</code>，身份不换（已读/收藏/已推锚点稳定）；canonical 取发布最早者。<span class="gov">AD-14 · AD-12(vec DDL)</span></li>
+    <li><b>粗筛</b>：命中任一活跃幕僚降噪红线词 → 跳过该幕僚评估，零 LLM 成本。<span class="gov">AD-7</span></li>
+    <li><b>评估</b>：单一组装器拼请求——幕僚 System Prompt 在指令位，标题+正文（截 4000 字）在数据位；Zod 校验输出 <code>score/action_note</code>，upsert 带 <code>origin=realtime</code>。<span class="gov">AD-4 · AD-3</span></li>
+    <li><b>通知</b>：score=5 ≥4 且无 sent 行且幕僚活跃且不在免打扰窗口 → Web Push，写 <code>notifications</code>(pushed)。若在免打扰窗口：不发送但记账(dnd)——保住"只推一次"。<span class="gov">AD-13</span></li>
+    <li><b>巡查</b>：你早晨打开指挥台，30 秒轮询已把角标刷成 <code>[5] 独立开发 (1)</code>；点击卡片进入战区即置已读 <code>read_state(item,role)</code>。<span class="gov">AD-15</span></li>
+    <li><b>纠偏</b>：发现噪音 → 降噪直通白盒抽屉加红线 → 保存投递 <code>evaluate.backfill</code> job（dedupe_key 防重复入队），worker 单短事务按幕僚整体覆盖 24h 评估，不触发推送。<span class="gov">AD-2 · AD-11 · AD-12 · AD-13</span></li>
+  </ol>
+  </div>
+</section>
+
+<!-- 4 AD -->
+<section id="ads">
+  <h2><span class="n">4</span>16 条不变量（按主题分组）</h2>
+  <h3>状态与所有权</h3>
+  <div class="grid g2">
+    <div class="card"><span class="ad">AD-1</span> <b>流水线状态只在库里</b><p>阶段交接全走 DB 行；禁内存队列/直调。幂等可重入。</p></div>
+    <div class="card"><span class="ad">AD-2</span> <b>Web 只投递 job</b><p>command 对 jobs 仅 INSERT；UPDATE/消费只属 pipeline。UI 无法绕过幂等与计量。</p></div>
+    <div class="card"><span class="ad">AD-5</span> <b>表域单一写者</b><p>九张表写者固定成表；usage_log 例外——append-only，双宿主均可插入。</p></div>
+    <div class="card"><span class="ad">AD-11</span> <b>job 机制钉死</b><p>原子领取 RETURNING · 租约 10min 回收 · dedupe_key 唯一 · 类型闭合枚举。</p></div>
+  </div>
+  <h3>外部边界</h3>
+  <div class="grid g2">
+    <div class="card"><span class="ad">AD-3</span> <b>外部世界只经 ports</b><p>LLM/embedding/抓取/推送全部走端口接口；含参谋长生成调用。业务不得 import 适配器。</p></div>
+    <div class="card"><span class="ad">AD-8</span> <b>抓取安全边界</b><p>私网/环回/链路本地解析统一拦截；robots 与频率同层；卡片外链复用同一校验器。</p></div>
+    <div class="card"><span class="ad">AD-10</span> <b>情报内容不可信</b><p>渲染纯文本转义；LLM 侧只进数据位；出站 URL 白名单校验。</p></div>
+    <div class="card"><span class="ad">AD-4</span> <b>评估契约</b><p>单一组装器 · 指令/数据分离 · Zod 强 schema · upsert 带 origin。</p></div>
+  </div>
+  <h3>数据与身份</h3>
+  <div class="grid g2">
+    <div class="card"><span class="ad">AD-6</span> <b>标识与去重物理基础</b><p>url_hash=sha256(规范化URL) UK；ULID 主键；UTC 存储 + LOCAL_TZ 折算本地语义。</p></div>
+    <div class="card"><span class="ad">AD-14</span> <b>原始条目 ≠ 情报</b><p>raw_entries 与 items 分表；聚合并入不换 id；canonical=最早来源；embedding 2048 维钉死。</p></div>
+    <div class="card"><span class="ad">AD-9</span> <b>幕僚配置编译一致性</b><p>rules 三件套唯一事实源，prompt 是编译产物；手改置 overridden；热键唯一。</p></div>
+    <div class="card"><span class="ad">AD-15</span> <b>可见性=轮询</b><p>30s 轻量计数端点统一角标/警示感知；read_state 按 (item,role)；SSE 列 Deferred。</p></div>
+  </div>
+  <h3>并发、成本与定档</h3>
+  <div class="grid g2">
+    <div class="card"><span class="ad">AD-12</span> <b>SQLite 双进程纪律</b><p>WAL + busy_timeout=5s + NORMAL；禁 >1s 写事务；Backfill"算在事务外、写在短事务"。</p></div>
+    <div class="card"><span class="ad">AD-17</span> <b>旧档准入（AIHOT）</b><p>发现距发布 >48h → 按原文时间归档：不评估、不角标、不推送——首导历史源不淹没幕僚与预算。</p></div>
+    <div class="card"><span class="ad">AD-13</span> <b>通知幂等</b><p>notifications(item,role) UK 是"已推"唯一判据；backfill 不推；免打扰=记账不发送。</p></div>
+    <div class="card"><span class="ad">AD-7</span> <b>成本护栏唯一通道</b><p>每次调用插一行 usage_log（append-only）；预算=当日 SUM vs 1M tokens/日；按幕僚计量由此派生。</p></div>
+    <div class="card"><span class="ad">AD-16</span> <b>供应商定档</b><p>deepseek-chat + 智谱 embedding-3(2048d) + 日预算 1M tokens（≈¥30~60/月）；env 可覆盖，改默认=改 AD。</p></div>
+    <div class="card"><span class="ad">AD-18</span> <b>架构测试（AIHOT）</b><p>五断言进 CI：模块边界/表域写者/URL 归一化单点/env 双向闭环/job 类型枚举——约定变可执行。</p></div>
+  </div>
+</section>
+
+<!-- 5 数据 -->
+<section id="data">
+  <h2><span class="n">5</span>数据骨架（核心六表）</h2>
+  <div class="panel">
+  <svg viewBox="0 0 940 300" xmlns="http://www.w3.org/2000/svg" font-size="12.5">
+    <defs><marker id="e" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#5aa9e6"/></marker></defs>
+    <g><rect x="30" y="40" width="180" height="86" rx="9" fill="#161d26" stroke="#243040"/>
+      <text x="120" y="62" fill="#dbe4ee" text-anchor="middle">SOURCES</text><text x="120" y="82" fill="#8496a8" text-anchor="middle" font-size="11">订阅配置</text><text x="120" y="99" fill="#8496a8" text-anchor="middle" font-size="11">sources 模块写</text></g>
+    <g><rect x="270" y="40" width="200" height="100" rx="9" fill="#161d26" stroke="#243040"/>
+      <text x="370" y="62" fill="#dbe4ee" text-anchor="middle">RAW_ENTRIES</text>
+      <text x="370" y="82" fill="#8496a8" text-anchor="middle" font-size="11">url_hash UK · source FK</text>
+      <text x="370" y="99" fill="#8496a8" text-anchor="middle" font-size="11">item_id（聚合后回填）</text>
+      <text x="370" y="116" fill="#8496a8" text-anchor="middle" font-size="11">pipeline 写</text></g>
+    <g><rect x="530" y="40" width="200" height="100" rx="9" fill="#161d26" stroke="#4cc38a"/>
+      <text x="630" y="62" fill="#4cc38a" text-anchor="middle">ITEMS（情报）</text>
+      <text x="630" y="82" fill="#8496a8" text-anchor="middle" font-size="11">id ULID · 身份稳定</text>
+      <text x="630" y="99" fill="#8496a8" text-anchor="middle" font-size="11">title/body 取 canonical</text>
+      <text x="630" y="116" fill="#8496a8" text-anchor="middle" font-size="11">embedding 2048d</text></g>
+    <g><rect x="790" y="40" width="130" height="86" rx="9" fill="#161d26" stroke="#243040"/>
+      <text x="855" y="62" fill="#dbe4ee" text-anchor="middle">ROLES</text>
+      <text x="855" y="82" fill="#8496a8" text-anchor="middle" font-size="11">三件套+热键</text>
+      <text x="855" y="99" fill="#8496a8" text-anchor="middle" font-size="11">is_active</text></g>
+    <g><rect x="420" y="190" width="220" height="86" rx="9" fill="#161d26" stroke="#243040"/>
+      <text x="530" y="212" fill="#dbe4ee" text-anchor="middle">EVALUATIONS</text>
+      <text x="530" y="231" fill="#8496a8" text-anchor="middle" font-size="11">(item,role) upsert · score 1~5</text>
+      <text x="530" y="248" fill="#8496a8" text-anchor="middle" font-size="11">action_note ≤40字 · origin</text></g>
+    <g><rect x="690" y="190" width="230" height="86" rx="9" fill="#161d26" stroke="#243040"/>
+      <text x="805" y="212" fill="#dbe4ee" text-anchor="middle">NOTIFICATIONS</text>
+      <text x="805" y="231" fill="#8496a8" text-anchor="middle" font-size="11">(item,role) UK · sent 判据</text>
+      <text x="805" y="248" fill="#8496a8" text-anchor="middle" font-size="11">origin: pushed | dnd</text></g>
+    <g><rect x="100" y="190" width="260" height="86" rx="9" fill="#161d26" stroke="#243040"/>
+      <text x="230" y="212" fill="#dbe4ee" text-anchor="middle">READ_STATE / FAVORITES / PREFERENCES</text>
+      <text x="230" y="231" fill="#8496a8" text-anchor="middle" font-size="11">read_state(item,role) UK</text>
+      <text x="230" y="248" fill="#8496a8" text-anchor="middle" font-size="11">免打扰窗口 · 上次战区 · command 写</text></g>
+    <path d="M 210 83 L 270 83" stroke="#5aa9e6" marker-end="url(#e)"/>
+    <path d="M 470 83 L 530 83" stroke="#5aa9e6" marker-end="url(#e)"/><text x="500" y="74" fill="#8496a8" font-size="10.5" text-anchor="middle">item_sources</text>
+    <path d="M 855 126 L 855 160 L 620 190" stroke="#5aa9e6" fill="none" marker-end="url(#e)"/>
+    <path d="M 600 140 L 560 190" stroke="#5aa9e6" marker-end="url(#e)"/>
+    <path d="M 620 233 L 690 233" stroke="#5aa9e6" marker-end="url(#e)"/><text x="655" y="225" fill="#8496a8" font-size="10.5" text-anchor="middle">首次达标</text>
+  </svg>
+  </div>
+  <p class="dim">另有两张运行时表：<code>jobs</code>（INSERT 属 command，推进属 pipeline）与 <code>usage_log</code>（append-only 计量台账）。保留策略：未收藏情报正文 90 天由 <code>retention.sweep</code> job 清理；评估/配置/收藏永久保留。</p>
+</section>
+
+<!-- 6 部署与成本 -->
+<section id="deploy">
+  <h2><span class="n">6</span>部署与成本定档</h2>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>docker-compose（单机）</h3>
+      <table>
+        <tr><th>服务</th><th>说明</th></tr>
+        <tr><td><code>app</code></td><td>Next.js server（standalone），绑端口</td></tr>
+        <tr><td><code>worker</code></td><td>同镜像 entry=<code>worker.ts</code>：node-cron + job 循环</td></tr>
+        <tr><td>共享卷</td><td>SQLite 文件（WAL）；备份策略 Deferred</td></tr>
+      </table>
+      <p class="dim" style="font-size:12.5px">无 Redis / 无消息队列 / 无外部 DB——单用户规模下部件数即风险数。</p>
+    </div>
+    <div class="panel">
+      <h3>成本模型（AD-16 定档）</h3>
+      <table>
+        <tr><th>项</th><th>默认值</th></tr>
+        <tr><td>LLM</td><td><code>deepseek-chat</code>（OpenAI-compatible）</td></tr>
+        <tr><td>Embedding</td><td>智谱 <code>embedding-3</code>（2048 维，¥0.5/1M tokens）</td></tr>
+        <tr><td>日预算</td><td><code>LLM_DAILY_TOKEN_BUDGET=1000000</code> tokens/日</td></tr>
+        <tr><td>折算月成本</td><td>≈ ¥30~60/月（PRD 区间下沿，留 Backfill 余量）</td></tr>
+      </table>
+      <p class="dim" style="font-size:12.5px">触顶行为：ports 拒绝调用 + 指挥台可见状态 + 次日 LOCAL_TZ 00:00 自动恢复。</p>
+    </div>
+  </div>
+  <h3>Stack 速览（版本经 2026-11-23 实测钉死）</h3>
+  <p>
+    <span class="pill">Node 22 LTS+</span><span class="pill">TypeScript 7.0.2</span><span class="pill">Next.js 16.4.6</span>
+    <span class="pill">Drizzle 0.45.4</span><span class="pill">better-sqlite3 13.2.0（SQLite 3.54.1）</span><span class="pill">sqlite-vec 0.1.x</span>
+    <span class="pill">ai 7.0.179</span><span class="pill">@ai-sdk/openai-compatible 3.0.94</span><span class="pill">Zod 4.x</span>
+    <span class="pill">ulidx 2.4.1</span><span class="pill">rss-parser 3.13.0（停更注记）</span><span class="pill">readability 0.6.0</span>
+    <span class="pill">web-push 4.0.0</span><span class="pill">node-cron 4.x</span><span class="pill">Docker Compose v2</span>
+  </p>
+</section>
+
+<!-- 7 审查之旅 -->
+<section id="journey">
+  <h2><span class="n">7</span>审查之旅（这份 spine 为什么可信）</h2>
+  <div class="panel">
+    <table>
+      <tr><th>镜头</th><th>verdict</th><th>关键发现 → 修复</th></tr>
+      <tr><td>确定性 lint</td><td><span class="pill ok">清零</span></td><td>两轮：占位符误报消除</td></tr>
+      <tr><td>good-spine rubric</td><td>pass-with-fixes</td><td>推送幂等无物理基础 → <b>AD-13</b>；embedding 维度是 schema 承诺 → <b>AD-14/16 钉死 2048d</b>；预算未定档 → <b>AD-16</b>；ERD 两义 → <b>AD-14 拆表</b>；时区 → <b>AD-6 LOCAL_TZ</b></td></tr>
+      <tr><td>版本验证</td><td>需修改→已修</td><td>openai-compatible 3.x 线、TS 7.0.2、better-sqlite3 13.2.0、ulidx 入栈、vec DDL 注记</td></tr>
+      <tr><td>PRD 调和</td><td>5 gaps→已修</td><td>角标可见性 → <b>AD-15</b>；Backfill 原子性 → <b>AD-12</b>；90 天保留宿主 → retention job；健康度写者 → <b>source_health 拆表</b></td></tr>
+      <tr><td>对抗攻击</td><td>11 洞（2 blocker）→ 已封</td><td>AD-2×AD-5 互斥 → 操作分域表；ITEMS 两义 → <b>AD-14</b>；僵尸 job → <b>AD-11 租约</b>；计数器竞态 → <b>append-only 台账</b></td></tr>
+    </table>
+    <p class="dim">完整评审存于 <code>reviews/</code> 与 <code>reconcile-prd.md</code>；修复决策逐条见 <code>.memlog.md</code>。</p>
+  </div>
+</section>
+
+<footer>
+  个人情报指挥中心 · 架构漫游 — 配套文档：spine（本目录 architecture-intel-command-center.md）· PRD（../prd-intel-command-center/）· 简报（../brief-intel-command-center/）· 下一步建议：Sofia（bmad-agent-po）把 initiative 需求落档并将 spine 收录为 companion。
+</footer>
+
+</div>
+</body>
+</html>

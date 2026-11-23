@@ -9,3 +9,10 @@ Five roles + done, written on the ticket's `**Status:**` line.
 - `wontfix` — closed without building; keep the ticket and record why
 
 Completed work records `Status: done <date> — <commits>`.
+
+BMAD store mapping (audit 2026-11-23, see issue-tracker.md): `needs-triage`
+≈ entry `planned` · `needs-info` ≈ `blocked`(blocked_at/blocked_reason) ·
+`ready-for-agent` ≈ `backlog`/`in-progress` 无 unknown · `ready-for-human` ≈
+`hitl = true` 的 entry · `wontfix` ≈ `dropped`（留票据记原因）· done ≈ plan
+文件 `done <date> — <commits>`。
+
