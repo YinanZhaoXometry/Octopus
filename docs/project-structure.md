@@ -37,8 +37,11 @@ octopus/
 │           ├── spec.md               Complete user stories + technical spec
 │           ├── epic.md               Slice table, parallel groups, status overview
 │           └── issues/NN-<slug>.md   One vertical slice per file, Status: line inline
-├── src/                      exists  Application code (epic-1 in flight)
-│   ├── app/                  exists  Next.js App Router entry (layout + command deck shell)
+├── src/                      exists  Application code (epic-2 in flight)
+│   ├── app/                  exists  Next.js App Router: layout, command deck shell, /sources page,
+│   │                             │   /api/heartbeat, /api/sources. force-dynamic where DB-backed
+│   ├── components/ui/        exists  shadcn/ui components (init epic-2; dark default per UX spine)
+│   ├── lib/                  exists  shadcn cn() util
 │   ├── modules/              exists  Business modules; names singular lowercase (spine Structural Seed)
 │   │   ├── command/          exists  指挥台: 战区/角标/卡片/已读/搁置/收藏/偏好. Reads a lot, writes
 │   │   │                             jobs(INSERT), read_state, favorites, preferences only (AD-2, AD-5, AD-15)
@@ -55,12 +58,13 @@ octopus/
 │       └── platform/         exists  usage metering, SSRF guard, logging, env
 ├── tests/                    exists  Gates. architecture.test.ts = AD-18 five assertions
 │                                      (+ behavior tests at seam A: temp DB + real code)
-├── justfile                  exists  setup / dev / spec (up arrives with epic-1 ticket 06)
+├── justfile                  exists  setup / dev / up / spec
 ├── vitest.config.ts          exists  Test runner config
+├── postcss.config.mjs        exists  Tailwind 4 via @tailwindcss/postcss
 ├── drizzle.config.ts         exists  Generates SQL migrations into src/shared/db/migrations
-│                                      (no push; sqlite-vec raw DDL joins at epic-2, AD-12)
+│                                      (no push; sqlite-vec raw DDL lives in shared/db/vec, AD-12)
 ├── .env.example              exists  Env template; two-way closed with code reads (AD-18 ④).
-│                                      Currently: DATABASE_PATH only
+│                                      DATABASE_PATH / FETCH_INTERVAL_MIN / EMBEDDING_*
 └── _bmad/                    exists  BMAD toolchain (scripts + config). Tooling, not docs
     ├── config.toml                   Committed. core.output_folder → {project-root}/docs
     ├── custom/config.user.toml       Gitignored (per-machine)

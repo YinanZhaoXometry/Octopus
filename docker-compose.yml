@@ -1,5 +1,6 @@
 # octopus — app + worker 双宿主共享 SQLite 卷（A3；compose v2）。
 # 两个服务同一镜像：app 跑 Next server，worker 换入口跑 node-cron 循环。
+# env：.env（模板见 .env.example；缺省安全——没 key 聚合自动降级 1:1）。
 services:
   app:
     build: .
@@ -7,6 +8,9 @@ services:
       - "3000:3000"
     environment:
       DATABASE_PATH: /data/octopus.db
+    env_file:
+      - path: .env
+        required: false
     volumes:
       - octopus-data:/data
     command: ["pnpm", "exec", "next", "start"]
@@ -15,6 +19,9 @@ services:
     build: .
     environment:
       DATABASE_PATH: /data/octopus.db
+    env_file:
+      - path: .env
+        required: false
     volumes:
       - octopus-data:/data
     command: ["pnpm", "exec", "tsx", "worker.ts"]

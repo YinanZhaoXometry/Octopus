@@ -20,12 +20,12 @@ risk: medium
 
 ## Done when
 
-- [ ] RSS + HN 两类适配器产出 raw_entries，URL 去重幂等（同 URL 重抓零副作用）。
-- [ ] 聚合：多源同事件并为一 item（身份稳定），embedding 2048d 落库，canonical=最早来源。
-- [ ] AD-17 生效：发现距发布 >48h 的条目归档不进评估队列；新源首导不回灌。
-- [ ] 源管理页：增删改/暂停（删源不删情报）、健康度呼吸点、连续 ≥5 失败标记+成功解除、顶栏警示计数。
-- [ ] robots/频率/SSRF 边界（AD-8）在 fetcher port 落地。
-- [ ] arXiv 适配器按同契约接入。
+- [x] RSS + HN 两类适配器产出 raw_entries，URL 去重幂等（同 URL 重抓零副作用）。
+- [x] 聚合：多源同事件并为一 item（身份稳定），embedding 2048d 落库，canonical=最早来源。
+- [x] AD-17 生效：发现距发布 >48h 的条目归档不进评估队列；新源首导不回灌。
+- [x] 源管理页：增删改/暂停（删源不删情报）、健康度呼吸点、连续 ≥5 失败标记+成功解除、顶栏警示计数。
+- [x] robots/频率/SSRF 边界（AD-8）在 fetcher port 落地。
+- [x] arXiv 适配器按同契约接入。
 
 ## Boundaries
 

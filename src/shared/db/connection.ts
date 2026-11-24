@@ -1,4 +1,6 @@
 import Database from "better-sqlite3";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 
 export type Db = Database.Database;
 
@@ -12,6 +14,7 @@ export type Db = Database.Database;
 export function openDb(path: string, opts: { allowExtension?: boolean } = {}): Db {
   // @types/better-sqlite3 落后于运行时（allowExtension 在 ≥8 已支持但类型缺失）——断言收敛于此一处
   const ctorOpts = { allowExtension: opts.allowExtension ?? false } as ConstructorParameters<typeof Database>[1];
+  mkdirSync(dirname(path), { recursive: true }); // better-sqlite3 不建父目录
   const db = new Database(path, ctorOpts);
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");

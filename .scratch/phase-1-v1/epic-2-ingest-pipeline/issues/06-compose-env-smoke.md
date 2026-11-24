@@ -4,8 +4,8 @@
 
 **Blocked by:** 04, 05
 
-**Status:** ready-for-agent
+**Status:** done 2026-11-24
 
-- [ ] compose 双服务 env_file 注入；`.env.example` 与代码读值双向闭环绿
-- [ ] 人工冒烟清单全过（真网络）：HN 源抓取成功、items 落库、健康度绿、（如有 key）聚合归并与 usage_log 行
-- [ ] 壳 Done-when 核验勾选；map 漂移同 commit 修正
+- [x] compose 双服务 env_file 注入；`.env.example` 与代码读值双向闭环绿
+- [x] 人工冒烟清单全过（真网络）：HN 源抓取成功、items 落库、健康度绿、（如有 key）聚合归并与 usage_log 行
+- [x] 壳 Done-when 核验勾选；map 漂移同 commit 修正
