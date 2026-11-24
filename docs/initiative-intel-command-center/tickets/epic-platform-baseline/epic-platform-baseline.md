@@ -4,7 +4,7 @@ title: "平台基线：单仓双宿主跑起来"
 parent: initiative-intel-command-center
 covers: []
 after: []
-refined: false
+refined: true
 risk: medium
 ---
 
@@ -37,8 +37,9 @@ risk: medium
 - parent — `../../initiative-intel-command-center.md`（Requirements R1~R8、Constraints C5/C7）
 - architecture — `../../architecture-intel-command-center/architecture-intel-command-center.md`（范式、AD-11/12/16/18、Conventions、Structural Seed、Stack）
 - prd — `../../prd-intel-command-center/prd-intel-command-center.md`（§7 平台/可靠性约束）
+- spec — `../../../../.scratch/phase-1-v1/epic-1-platform-baseline/spec.md`（**refine 产物 2026-11-24，承载本 epic 的 Requirements 与技术定夺**：工具链定档、测试接缝两条、platform.heartbeat 入枚举、迁移基座、GitHub 私有仓收尾）
 
 ## Notes
 
 - 并行提示：本 epic 是唯一不可并行的串行波（Wave 0），完成后开启三条泳道。
-- requirements 于 refine 时由 SPEC 从 parent 落档（`refined: false`）。
+- requirements 已于 2026-11-24 由 `/to-spec` 落档（见 References spec；refine 走 nz 工程链，grill 决策 owner 逐条确认，memlog 有行）。
