@@ -3,6 +3,8 @@ node_modules/
 .env
 .env.*
 !.env.example
+# 默认 SQLite 库文件落点（DATABASE_PATH 缺省值），数据不入库
+data/
 # BMAD 按机器生成的技能快照（含本机绝对路径），技能运行时自动重建
 _bmad/render/
 # Next.js 构建产物与生成文件

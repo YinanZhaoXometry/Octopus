@@ -4,11 +4,11 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done 2026-11-24（phase/1-v1）
 
-- [ ] 连接 PRAGMA 单处配置：journal_mode=WAL、busy_timeout=5000、synchronous=NORMAL；缝 A 验证 PRAGMA 真实生效
-- [ ] 迁移对一次性 DB 应用两次，schema 不变（幂等，缝 A）
-- [ ] jobs 表就位：type / status / claimed_at / dedupe_key 等满足 AD-11；dedupe_key 唯一索引
-- [ ] `DATABASE_PATH` 被代码读、`.env.example` 恰好列它，断言④双向闭环绿
-- [ ] sqlite-vec 不进本票（epic-2 再说）
-- [ ] `just spec` 绿；三文件同步未破
+- [x] 连接 PRAGMA 单处配置：journal_mode=WAL、busy_timeout=5000、synchronous=NORMAL；缝 A 验证 PRAGMA 真实生效
+- [x] 迁移对一次性 DB 应用两次，schema 不变（幂等，缝 A）— drizzle 记账表 no-op
+- [x] jobs 表就位：type / status / claimed_at / dedupe_key 等满足 AD-11；dedupe_key 唯一索引（重复键插入炸，测试覆盖）
+- [x] `DATABASE_PATH` 被代码读、`.env.example` 恰好列它，断言④双向闭环绿（红→绿落地）
+- [x] sqlite-vec 不进本票（epic-2 再说）
+- [x] `just spec` 绿（6/6）；三文件同步未破

@@ -59,3 +59,34 @@ describe("AD-18③ URL 归一化单点", () => {
     }
   });
 });
+
+describe("AD-18④ env 双向闭环", () => {
+  it("代码读的每个 env 在模板里，模板每个条目有代码读", () => {
+    // 防的事故：代码读了未登记的 env（部署时静默缺配置），或模板列了没人读的死键（凭证清单撒谎）。
+    const examplePath = join(ROOT, ".env.example");
+    const codeVars = new Set<string>();
+    for (const f of walk(src())) {
+      for (const m of readFileSync(f, "utf8").matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)) {
+        codeVars.add(m[1]);
+      }
+    }
+    let templateVars: Set<string>;
+    try {
+      templateVars = new Set(
+        [...readFileSync(examplePath, "utf8").matchAll(/^([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]),
+      );
+    } catch {
+      throw new Error(
+        `AD-18④：.env.example 不存在，但代码读了 { ${[...codeVars].join(", ")} } — 先建模板再读值`,
+      );
+    }
+    expect(
+      [...codeVars].filter((v) => !templateVars.has(v)),
+      "AD-18④：代码读了 env 但 .env.example 未列 — 补模板行（含语义注释）",
+    ).toEqual([]);
+    expect(
+      [...templateVars].filter((v) => !codeVars.has(v)),
+      "AD-18④：.env.example 列了但无代码读 — 删掉或先写读值（模板不许撒谎）",
+    ).toEqual([]);
+  });
+});

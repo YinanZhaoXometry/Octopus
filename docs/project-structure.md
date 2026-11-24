@@ -57,6 +57,10 @@ octopus/
 │                                      (+ behavior tests at seam A: temp DB + real code)
 ├── justfile                  exists  setup / dev / spec (up arrives with epic-1 ticket 06)
 ├── vitest.config.ts          exists  Test runner config
+├── drizzle.config.ts         exists  Generates SQL migrations into src/shared/db/migrations
+│                                      (no push; sqlite-vec raw DDL joins at epic-2, AD-12)
+├── .env.example              exists  Env template; two-way closed with code reads (AD-18 ④).
+│                                      Currently: DATABASE_PATH only
 └── _bmad/                    exists  BMAD toolchain (scripts + config). Tooling, not docs
     ├── config.toml                   Committed. core.output_folder → {project-root}/docs
     ├── custom/config.user.toml       Gitignored (per-machine)
@@ -69,7 +73,6 @@ Planned (named owner epic; flip to exists in the same commit that lands it):
 worker.ts          planned  Worker service entry (node-cron + job loop) — epic-1 ticket 04
 docker-compose.yml planned  app + worker services sharing the SQLite volume — epic-1 ticket 06
 .github/workflows/ planned  CI mirror of `just spec` — epic-1 ticket 06 (file lands with the branch merge)
-.env.example       planned  Env template; two-way closed with code reads (AD-18 ④) — epic-1 ticket 02
 ```
 
 Ignored but load-bearing: `.env` and `.env.*` (secrets; only `.env.example` is
