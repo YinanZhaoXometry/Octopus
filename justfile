@@ -10,10 +10,11 @@ setup:
 dev:
     pnpm exec next dev
 
-# 后台服务：docker compose app+worker。接线于票 06（epic-1）。
+# 后台服务：docker compose app+worker 双宿主共享 SQLite 卷。
 up:
-    @echo "up: 尚未接线 — compose 随 epic-1 票 06 落地" >&2; exit 1
+    docker compose up -d --build
 
 # ALL gates, every stack。CI 跑同一步骤与顺序；首个失败即非零退出。
 spec:
+    pnpm exec tsc --noEmit
     pnpm exec vitest run

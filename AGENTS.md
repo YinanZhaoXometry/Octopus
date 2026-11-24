@@ -43,8 +43,8 @@ node:22-slim。
 
     just setup   # pnpm frozen install（lockfile 漂移即失败）
     just dev     # Next dev（指挥台）
-    just spec    # ALL gates（vitest：架构测试 + 行为测试），非零即败
-    just up      # docker compose app+worker —— epic-1 票 06 接线
+    just spec    # ALL gates（tsc --noEmit + vitest：架构测试 + 行为测试），非零即败
+    just up      # docker compose app+worker 双宿主（共享 SQLite 卷；down 用 docker compose down）
 
     python3.14 _bmad/method/scripts/tickets.py status   # epic board: order, after, refined, gated_by
     python3.14 _bmad/method/scripts/tickets.py next     # frontier inside epics

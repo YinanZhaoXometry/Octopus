@@ -72,8 +72,10 @@ Planned (named owner epic; flip to exists in the same commit that lands it):
 ```text
 worker.ts          exists  Worker service entry (node-cron schedule per minute; tsx runtime).
                            Boot: openDb(defaultDbPath()) + migrations + tick. Owns: no UI.
-docker-compose.yml planned  app + worker services sharing the SQLite volume — epic-1 ticket 06
-.github/workflows/ planned  CI mirror of `just spec` — epic-1 ticket 06 (file lands with the branch merge)
+Dockerfile         exists  One image, two hosts (node:22-slim); compose swaps command for worker
+docker-compose.yml exists  app (next start, :3000) + worker (tsx worker.ts) sharing the octopus-data
+                           volume mounted at /data — DATABASE_PATH=/data/octopus.db in both
+.github/workflows/ exists  CI mirror of `just spec`; activates when the remote lands (ticket 07)
 ```
 
 Ignored but load-bearing: `.env` and `.env.*` (secrets; only `.env.example` is

@@ -10,7 +10,13 @@ import type { Db } from "./connection";
  * 指向 bundle），三宿主（next dev / worker / compose）统一以仓库根为 cwd。
  */
 export function runMigrations(db: Db): void {
-  migrate(drizzle(db), {
-    migrationsFolder: join(process.cwd(), "src", "shared", "db", "migrations"),
-  });
+  try {
+    migrate(drizzle(db), {
+      migrationsFolder: join(process.cwd(), "src", "shared", "db", "migrations"),
+    });
+  } catch (e) {
+    // 两宿主共享卷、同时首启会抢跑迁移（都见空账本）——后到的 CREATE TABLE
+    // 撞"already exists"即前一个已把它建好，视同已应用；其余错误照常抛。
+    if (!/already exists/i.test(String(e))) throw e;
+  }
 }

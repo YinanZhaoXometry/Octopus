@@ -38,7 +38,7 @@ describe("迁移基座（C5，state-in-DB）", () => {
     const second = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle%' ORDER BY name").all();
     expect(second).toEqual(first);
 
-    const tables = second.map((r: { sql: string }) => r.sql).join("\n");
+    const tables = (second as { sql: string }[]).map((r) => r.sql).join("\n");
     expect(tables).toContain("jobs");
     expect(tables).toContain("dedupe_key");
     // dedupe_key 唯一索引在位（AD-11 入队幂等的物理基础）

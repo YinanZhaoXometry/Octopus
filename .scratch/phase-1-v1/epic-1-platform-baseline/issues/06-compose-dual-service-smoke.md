@@ -4,13 +4,19 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** done 2026-11-24（phase/1-v1）
 
-- [ ] 镜像基于 node:22-slim，pnpm frozen 构建，两服务共用同一镜像不同入口
-- [ ] compose 双服务共享卷；重启容器后数据保留（C5 冒烟）
-- [ ] `just up` 后人工冒烟清单全过（见票尾）
-- [ ] 冒烟为人工验收，不进 CI
-- [ ] `just spec` 不受影响仍绿
+- [x] 镜像基于 node:22-slim，pnpm frozen 构建，两服务共用同一镜像不同入口（app=`next start`，worker=`tsx worker.ts`）
+- [x] compose 双服务共享卷 octopus-data@/data；`docker compose restart` 后心跳数据保留（C5 冒烟实测）
+- [x] `just up` 后人工冒烟清单全过：up 单命令双服务 / heartbeat 200 三方绿 / worker 日志见 boot+周期 tick（07:55:00 分钟边界）/ restart 持久 / down
+- [x] 冒烟为人工验收，不进 CI
+- [x] `just spec` 不受影响仍绿（19/19 + tsc）
+
+冒烟途中加固（属本票交付）：
+- TS 7 移除 `baseUrl`（容器构建暴露，dev 懒类型检查漏过）→ tsconfig 改纯 paths
+- better-sqlite3 缺类型 → `@types/better-sqlite3`
+- **门上漏洞补上**：`just spec` 增加 `tsc --noEmit`（此前 TS 错误只能在 docker build 炸出）——三文件同步（justfile/AGENTS/CI 随 `just spec` 自动继承）
+- 两宿主同时首启抢跑迁移 → runMigrations 容忍 "already exists"（后到视同已应用），其余错误照抛
 
 ## 人工冒烟清单
 

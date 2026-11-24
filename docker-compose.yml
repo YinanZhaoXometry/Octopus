@@ -1,0 +1,23 @@
+# octopus — app + worker 双宿主共享 SQLite 卷（A3；compose v2）。
+# 两个服务同一镜像：app 跑 Next server，worker 换入口跑 node-cron 循环。
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_PATH: /data/octopus.db
+    volumes:
+      - octopus-data:/data
+    command: ["pnpm", "exec", "next", "start"]
+
+  worker:
+    build: .
+    environment:
+      DATABASE_PATH: /data/octopus.db
+    volumes:
+      - octopus-data:/data
+    command: ["pnpm", "exec", "tsx", "worker.ts"]
+
+volumes:
+  octopus-data:

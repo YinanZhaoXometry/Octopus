@@ -1,0 +1,10 @@
+node_modules
+.next
+.git
+data
+_bmad/render
+prototype
+docs
+.scratch
+*.db
+*.log
