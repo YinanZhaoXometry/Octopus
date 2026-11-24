@@ -151,3 +151,63 @@ describe("fetch.tick stage（R6/FR-18~19 + R5 健康度 + AD-17 旧档准入）"
     expect(r.scanned).toBe(0);
   });
 });
+
+describe("全文增灌（epic-6 票 02，AD-8 经既有 FetcherPort）", () => {
+  const longBody = "很长的全文内容。".repeat(100); // 清洗后 ≥500 字 → 不触发
+  const rssMixed = `<?xml version="1.0"?>
+<rss version="2.0"><channel><title>T</title>
+<item><title>Short</title><link>https://page.example.com/short</link><pubDate>${FRESH}</pubDate><description>短短摘要</description></item>
+<item><title>Long</title><link>https://page.example.com/long</link><pubDate>${FRESH}</pubDate><description>${longBody}</description></item>
+</channel></rss>`;
+  const articleHtml = `<html><body><nav>站点导航</nav><article>${"<p>全文段落内容，讲述这篇文章的完整论述与细节，比 feed 摘要长得多。</p>".repeat(40)}</article></body></html>`;
+
+  it("短正文条目抓原文覆盖 body_text；长正文零文章请求（阈值触发）", async () => {
+    const src = await addSource("https://feed.example.com/rss");
+    let articleCalls = 0;
+    const fetcher = {
+      async fetch(url: string) {
+        if (url.startsWith("https://page.example.com/")) {
+          articleCalls++;
+          return { status: 200, body: articleHtml };
+        }
+        return { status: 200, body: rssMixed };
+      },
+    };
+    const { runFetchTick } = await import("../src/modules/pipeline/fetchStage");
+    const r = await runFetchTick(db, { fetcher, now: NOW });
+    expect(r.inserted).toBe(2);
+    expect(articleCalls).toBe(1); // 只有短正文条目触发全文抓取
+    const rows = db.prepare("SELECT url, body_text FROM raw_entries ORDER BY url").all() as { url: string; body_text: string }[];
+    const short = rows.find((x) => x.url === "https://page.example.com/short")!;
+    const long = rows.find((x) => x.url === "https://page.example.com/long")!;
+    expect(short.body_text).toContain("全文段落内容");
+    expect(short.body_text).not.toContain("站点导航");
+    expect(long.body_text).toBe(longBody); // 原样保留，无文章请求
+  });
+
+  it("降级：文章页 HTTP 500 与 fetcher 抛错（robots）都保留 feed 正文，源健康不受影响", async () => {
+    const src = await addSource("https://feed.example.com/rss");
+    const rssTwoShort = `<?xml version="1.0"?>
+<rss version="2.0"><channel><title>T</title>
+<item><title>Short</title><link>https://page.example.com/short</link><pubDate>${FRESH}</pubDate><description>短短摘要</description></item>
+<item><title>Blocked</title><link>https://page.example.com/robots-blocked</link><pubDate>${FRESH}</pubDate><description>也短摘要</description></item>
+</channel></rss>`;
+    const fetcher = {
+      async fetch(url: string) {
+        if (url === "https://page.example.com/short") return { status: 500, body: "" };
+        if (url === "https://page.example.com/robots-blocked") throw new Error("robots.txt Disallow：被该主机规则禁止（AD-8 抓取纪律）");
+        return { status: 200, body: rssTwoShort };
+      },
+    };
+    const { runFetchTick } = await import("../src/modules/pipeline/fetchStage");
+    const r = await runFetchTick(db, { fetcher, now: NOW });
+    expect(r.inserted).toBe(2);
+    expect(r.failures).toBe(0); // 文章页失败不计源健康度（FR-16 语义=feed 抓取）
+    const h = db.prepare("SELECT consecutive_failures, is_healthy FROM source_health WHERE source_id=?").get(src.id) as any;
+    expect(h.consecutive_failures).toBe(0);
+    expect(h.is_healthy).toBe(1);
+    const rows = db.prepare("SELECT url, body_text FROM raw_entries ORDER BY url").all() as { url: string; body_text: string }[];
+    expect(rows.find((x) => x.url === "https://page.example.com/short")!.body_text).toBe("短短摘要");
+    expect(rows.find((x) => x.url === "https://page.example.com/robots-blocked")!.body_text).toBe("也短摘要"); // 双双降级保留 feed 正文
+  });
+});

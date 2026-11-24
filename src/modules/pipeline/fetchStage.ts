@@ -3,6 +3,7 @@ import type { Db } from "../../shared/db/connection";
 import { urlHash } from "../../shared/db/url";
 import { envInt } from "../../shared/platform/env";
 import { parseFeed } from "./feeds";
+import { enrichShortBodies, FULLTEXT_MIN_BODY_CHARS, type PendingFulltext } from "./fulltext";
 import type { FetcherPort } from "../../shared/ports/fetcher";
 
 /**
@@ -51,6 +52,7 @@ export async function runFetchTick(
     .all(deps.now) as Array<{ id: string; kind: string; url: string; due: string }>;
 
   const out: FetchTickResult = { scanned: due.length, inserted: 0, aggregated: { merged: 0, created: 0, itemIds: [] }, failures: 0, results: [] };
+  const fulltextPending: PendingFulltext[] = [];
 
   for (const source of due) {
     let ok = true;
@@ -63,6 +65,7 @@ export async function runFetchTick(
         const archived = entry.publishedAt
           ? hoursBetween(entry.publishedAt, deps.now) > OLD_DOC_HOURS
           : false;
+        const entryId = ulid();
         const r = db
           .prepare(
             `INSERT OR IGNORE INTO raw_entries
@@ -70,7 +73,7 @@ export async function runFetchTick(
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
-            ulid(),
+            entryId,
             urlHash(entry.url),
             entry.url,
             source.id,
@@ -81,6 +84,10 @@ export async function runFetchTick(
             archived ? 1 : 0,
           );
         inserted += r.changes;
+        // 全文增灌（epic-6 票 02）：新入库且 feed 正文过短才抓原文；AD-17 旧档不值得抓
+        if (r.changes > 0 && !archived && entry.body.length < FULLTEXT_MIN_BODY_CHARS) {
+          fulltextPending.push({ id: entryId, url: entry.url });
+        }
       }
     } catch (e) {
       ok = false;
@@ -124,6 +131,9 @@ export async function runFetchTick(
     if (!ok) out.failures += 1;
     out.results.push({ sourceId: source.id, ok, inserted, nextDueAt, error });
   }
+
+  // 全文增灌先于聚合：聚合把 raw_entries 正文并进 items（canonical），embedding 也按全文算
+  await enrichShortBodies(db, fulltextPending, deps.fetcher, deps.now);
 
   // AD-1 阶段交接经 DB：fetch 写 raw_entries(item_id NULL) → 聚合 stage 消费待归并行
   const { runAggregation, fanOutViaStage } = await import("./aggregateStage");

@@ -4,11 +4,11 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done 2026-11-24
 
-- [ ] readability 提取纯函数：fixture HTML → 提取正文；script/style 剥离；20k 截断
-- [ ] fetchStage 集成：阈值之上零文章请求（fixture port 调用计数证明）；阈值之下抓取成功覆盖 body_text
-- [ ] 降级三态：HTTP 失败 / robots Disallow / 提取空 → 保留 feed 正文 + 日志，源健康度不变
-- [ ] SSRF/robots/UA/超时纪律经既有 FetcherPort 生效（AD-8 零新抓取通道，无新端口方法）
-- [ ] 真网冒烟：种子源真抓一轮，抽查短正文条目 body_text 变全文、全文源条目无文章请求
-- [ ] `just spec` 全绿
+- [x] readability 提取纯函数：fixture HTML → 提取正文；script/style 剥离；20k 截断
+- [x] fetchStage 集成：阈值之上零文章请求（fixture port 调用计数证明）；阈值之下抓取成功覆盖 body_text
+- [x] 降级三态：HTTP 失败 / robots Disallow / 提取空 → 保留 feed 正文 + 日志，源健康度不变
+- [x] SSRF/robots/UA/超时纪律经既有 FetcherPort 生效（AD-8 零新抓取通道，无新端口方法）
+- [x] 真网冒烟：种子源真抓一轮，抽查短正文条目 body_text 变全文、全文源条目无文章请求
+- [x] `just spec` 全绿
