@@ -118,6 +118,8 @@ Boolean env parse: only the exact string `true` counts as on.
 | `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | `src/shared/ports/llm/deepseek.ts` | deepseek-chat（AD-16）；无 key → 参谋长手动起草兜底、评估 job 显式失败。 |
 | `LLM_DAILY_TOKEN_BUDGET` | `src/modules/pipeline/evaluator.ts`（tokensToday） | 日 token 预算（input+output）；触顶评估暂停、次日 00:00（LOCAL_TZ）自动恢复。缺省 1,000,000。 |
 | `LOCAL_TZ` | `src/shared/platform/env.ts`（localDate） | 次日边界/免打扰窗口/Backfill 日期折算时区。缺省 Asia/Shanghai。 |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | `src/shared/ports/push/webpush.ts` | Web Push（FR-25）；无 key → 通知通道关闭（不写 notifications 行，高优仍计角标）。 |
+| `PUBLIC_BASE_URL` | `src/modules/pipeline/notify.ts` | 推送深链基地址（点击通知打开的 origin）。缺省 http://localhost:3000。 |
 
 Remote: `github.com/YinanZhaoXometry/octopus`（private），2026-11-24 登记
 （epic-1 票 07）——push main，CI 随 push/PR 触发。

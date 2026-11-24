@@ -242,3 +242,30 @@ export const preferences = sqliteTable("preferences", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
+
+/* ── 通知与推送域（epic-5）。notifications 写者=pipeline（AD-13）；push_subscriptions 写者=command（注册面）── */
+
+/** 已推唯一判据（AD-13）：(item, role) UK；origin pushed|dnd（静默即记账）。 */
+export const notifications = sqliteTable(
+  "notifications",
+  {
+    itemId: text("item_id").notNull(),
+    roleId: text("role_id").notNull(),
+    origin: text("origin").notNull(),
+    pushedAt: text("pushed_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.roleId] })],
+);
+
+/** 推送订阅注册（FR-25）：endpoint UK；command 注册面写，pipeline 通知阶段只读。 */
+export const pushSubscriptions = sqliteTable(
+  "push_subscriptions",
+  {
+    id: text("id").primaryKey(),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("push_subscriptions_endpoint_uk").on(t.endpoint)],
+);

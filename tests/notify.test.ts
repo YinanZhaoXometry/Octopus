@@ -1,0 +1,122 @@
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Db } from "../src/shared/db/connection";
+
+// 缝 A + fake push 端口：AD-13 判据链（首达推一次/免打扰记账不补推/backfill 不进/归档不推）。
+const NOW = "2026-01-03T00:00:00.000Z"; // UTC 00:00 = Asia/Shanghai 08:00 → 非免打扰
+let dir: string;
+let db: Db;
+
+beforeEach(async () => {
+  dir = mkdtempSync(join(tmpdir(), "octopus-notify-"));
+  const { openDb } = await import("../src/shared/db/connection");
+  const { runMigrations } = await import("../src/shared/db/migrate");
+  db = openDb(join(dir, "notify.db"));
+  runMigrations(db);
+  db.prepare(
+    "INSERT INTO roles (id, name, goal, compiled_system_prompt, prompt_version, is_active, created_at, updated_at) VALUES ('r1','求职幕僚','g','s','pv1',1,?,?)",
+  ).run(NOW, NOW);
+});
+
+afterEach(() => {
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+function fakePush() {
+  const sends: Array<{ target: string; payload: unknown }> = [];
+  return {
+    sends,
+    async send(target: string, payload: unknown) {
+      sends.push({ target, payload });
+    },
+  };
+}
+
+function insertSubscription() {
+  db.prepare(
+    "INSERT INTO push_subscriptions (id, endpoint, p256dh, auth, created_at) VALUES ('sub1','https://push.example/e','k','a',?)",
+  ).run(NOW);
+}
+
+async function notify(itemId = "i-1", push: unknown = fakePush(), now = NOW, origin = "realtime") {
+  const { notifyScored } = await import("../src/modules/pipeline/notify");
+  return notifyScored(db, {
+    push: push as never,
+    roleId: "r1",
+    itemId,
+    origin: origin as "realtime" | "backfill",
+    score: 5,
+    actionNote: "立即跟进",
+    now,
+  });
+}
+
+describe("通知判据（AD-13 唯一判据 + FR-25/26）", () => {
+  it("realtime≥4 窗口外 → 推送一次 + pushed 行（payload 深链/幕僚名/action_note）", async () => {
+    insertItem("i-1");
+    insertSubscription();
+    const push = fakePush();
+    const r = await notify("i-1", push);
+    expect(r).toBe("pushed");
+    expect(push.sends).toHaveLength(1);
+    const p = push.sends[0].payload as { title: string; body: string; url: string };
+    expect(p.title).toContain("求职幕僚");
+    expect(p.body).toBe("立即跟进");
+    expect(p.url).toContain("theater=r1");
+    expect(p.url).toContain("item=i-1");
+    const row = db.prepare("SELECT origin FROM notifications WHERE item_id='i-1' AND role_id='r1'").get() as any;
+    expect(row.origin).toBe("pushed");
+  });
+
+  it("首达唯一：第二次通知同 (item,role) 不再推（UK 判据）", async () => {
+    insertItem("i-2");
+    insertSubscription();
+    const push = fakePush();
+    await notify("i-2", push);
+    const r2 = await notify("i-2", push);
+    expect(r2).toBe("already");
+    expect(push.sends).toHaveLength(1);
+  });
+
+  it("免打扰窗口内 → dnd 行、零发送（静默即记账，FR-26）", async () => {
+    insertItem("i-3");
+    // 2026-01-02T20:00Z = 上海 04:00 → 窗口内
+    const push = fakePush();
+    const r = await notify("i-3", push, "2026-01-02T20:00:00.000Z");
+    expect(r).toBe("dnd");
+    expect(push.sends).toHaveLength(0);
+    const row = db.prepare("SELECT origin FROM notifications WHERE item_id='i-3'").get() as any;
+    expect(row.origin).toBe("dnd");
+  });
+
+  it("backfill 不进通知（FR-14）；低分不进；归档幕僚不进（AD-13）", async () => {
+    insertItem("i-4");
+    const push = fakePush();
+    expect(await notify("i-4", push, NOW, "backfill")).toBe("skipped");
+    expect(await notify("i-4", push)).toBe("skipped"); // 未订阅 → 无通道 skip（不写行）
+    insertSubscription();
+    expect(await notify("i-4", push)).toBe("pushed");
+    db.prepare("UPDATE roles SET is_active=0 WHERE id='r1'").run();
+    insertItem("i-5");
+    const r3 = await notify("i-5", push);
+    expect(r3).toBe("skipped");
+    expect(push.sends).toHaveLength(1); // 只有 i-4 那一次
+  });
+
+  it("dnd 窗口判定纯函数：跨午夜 23:00-08:00；同日 12:00-14:00", async () => {
+    const { inDndWindow } = await import("../src/modules/pipeline/notify");
+    // 上海=UTC+8：本地 23:00=15:00Z；本地 03:00=前日 19:00Z；本地 12:00=04:00Z；本地 13:00=05:00Z
+    expect(inDndWindow("2026-01-03T15:00:00.000Z", "23:00-08:00", "Asia/Shanghai")).toBe(true);
+    expect(inDndWindow("2026-01-02T19:00:00.000Z", "23:00-08:00", "Asia/Shanghai")).toBe(true);
+    expect(inDndWindow("2026-01-03T04:00:00.000Z", "23:00-08:00", "Asia/Shanghai")).toBe(false);
+    expect(inDndWindow("2026-01-03T04:00:00.000Z", "12:00-14:00", "Asia/Shanghai")).toBe(true);
+    expect(inDndWindow("2026-01-03T06:00:00.000Z", "12:00-14:00", "Asia/Shanghai")).toBe(false);
+  });
+});
+
+function insertItem(id: string) {
+  db.prepare("INSERT INTO items (id, title, created_at) VALUES (?, ?, ?)").run(id, `T-${id}`, NOW);
+}
