@@ -38,8 +38,8 @@ octopus/
 │           ├── epic.md               Slice table, parallel groups, status overview
 │           └── issues/NN-<slug>.md   One vertical slice per file, Status: line inline
 ├── src/                      exists  Application code (epic-2 in flight)
-│   ├── app/                  exists  Next.js App Router: layout, command deck shell, /sources page,
-│   │                             │   /api/heartbeat, /api/sources. force-dynamic where DB-backed
+│   ├── app/                  exists  Next.js App Router: 指挥台(/), /roles, /sources, /favorites,
+│   │                             │   /api/{heartbeat,sources,roles,cards,state,counts,favorites}. force-dynamic
 │   ├── components/ui/        exists  shadcn/ui components (init epic-2; dark default per UX spine)
 │   ├── lib/                  exists  shadcn cn() util
 │   ├── modules/              exists  Business modules; names singular lowercase (spine Structural Seed)

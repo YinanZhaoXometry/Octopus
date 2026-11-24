@@ -27,5 +27,7 @@ created: 2026-11-24
 
 | # | 票 | 阻塞于 | 交付 | 状态 |
 | --- | --- | --- | --- | --- |
-| 3 | deckState 落库 + counts 真值 + /api/cards | — | read_state/favorites/preferences 表（command 写，AD-5）、markRead/snooze/undo/favorite、counts（highUnread 真值+budgetPaused+sourceUnhealthy）、/api/cards（scored/failed/待评估，filtered 不出） | ⬜ |
-| 4 | deck 换真数据 + 合并 | 3 | fixtures 删除、四操作走 API、预算 chip（budget-warn）、待处理段=failed/待评估；无 key 冒烟（全落待处理段属预期） | ⬜ |
+| 3 | deckState 落库 + counts 真值 + /api/cards | — | read_state/favorites/preferences 表（command 写，AD-5）、markRead/snooze/undo/favorite、counts（highUnread 真值+budgetPaused+sourceUnhealthy）、/api/cards（scored/failed/待评估，filtered 不出） | ✅ |
+| 4 | deck 换真数据 + 合并 | 3 | fixtures 删除、四操作走 API、预算 chip（budget-warn）、待处理段=failed/待评估；无 key 冒烟（全落待处理段属预期） | ✅ |
+
+**后半收口（2026-11-24）**：2/2 票 ✅，67 tests。全链无 key 冒烟：worker 真抓 30 raw → 27 真卡片（AD-17 拦 3 旧档）→ 全落待处理段（评估无 key 显式失败=预期）→ counts 真形状（highUnread/budgetPaused/sourceUnhealthy）→ 搁置/收藏落库回环 → 灵感库页。fixtures 已删除。壳 Done-when 见勾选

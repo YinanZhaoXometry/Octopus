@@ -4,11 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { keyGuard, orderCards, type DeckCard } from "@/modules/command/flow";
-import { fixturesForTheater } from "@/modules/command/fixtures";
 
 /**
- * 指挥台（epic-4 前半骨架）：数据面来自 fixtures；真幕僚来自 /api/roles。
- * 行为规格全部来自 UX spine（构成裁决/键盘/角标/摘要行）——Wave 2 只换数据源。
+ * 指挥台（epic-4 后半：真数据）。数据面 = /api/cards（真评估）+ /api/state（落库）+ /api/counts（AD-15）。
+ * 行为规格来自 UX spine；fixtures 已删除。
  */
 interface RoleRow {
   id: string;
@@ -18,7 +17,19 @@ interface RoleRow {
 interface Counts {
   theaters: Record<string, { highUnread: number }>;
   sourceUnhealthy: number;
+  budgetPaused: boolean;
   generatedAt: string;
+}
+interface CardRow {
+  id: string;
+  title: string;
+  score: number | null;
+  actionNote: string | null;
+  sources: Array<{ label: string; url: string }>;
+  publishedAt: string | null;
+  state: "scored" | "failed" | "pending";
+  disposition: "read" | "snoozed" | null;
+  favorite: boolean;
 }
 
 const PAGE_SIZE = 10;
@@ -28,42 +39,42 @@ export default function CommandDeck() {
   const [loading, setLoading] = useState(true);
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [cardsByRole, setCardsByRole] = useState<Record<string, CardRow[]>>({});
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
-  const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [snoozedIds, setSnoozedIds] = useState<Set<string>>(new Set());
+  const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [snoozeToast, setSnoozeToast] = useState<{ id: string } | null>(null);
   const [focusedIdx, setFocusedIdx] = useState(0);
   const [lowOpen, setLowOpen] = useState(false);
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [showCheat, setShowCheat] = useState(false);
   const [counts, setCounts] = useState<Counts | null>(null);
-  const [polledAt, setPolledAt] = useState<string | null>(null);
   const highlightId = useRef<string | null>(null);
   const snoozeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeIdx = roles.findIndex((r) => r.id === activeId);
-  const cards: DeckCard[] = useMemo(
-    () => (activeIdx >= 0 ? fixturesForTheater(activeIdx) : []),
-    [activeIdx],
-  );
-  const sections = useMemo(
-    () => orderCards(cards, { readIds, snoozedIds }),
-    [cards, readIds, snoozedIds],
-  );
-  const flat = useMemo(
-    () => [...sections.highUnread, ...sections.highRead, ...(lowOpen ? sections.low : []), ...sections.failed],
-    [sections, lowOpen],
-  );
 
-  const snooze = useCallback(
-    (cardId: string) => {
-      setSnoozedIds((p) => new Set([...p, cardId]));
-      setSnoozeToast({ id: cardId });
-      if (snoozeTimer.current) clearTimeout(snoozeTimer.current);
-      snoozeTimer.current = setTimeout(() => setSnoozeToast(null), SNOOZE_UNDO_MS);
-    },
-    [],
-  );
+  const fetchCards = useCallback(async (roleId: string) => {
+    const res = await fetch(`/api/cards?roleId=${roleId}`);
+    const json = (await res.json()) as { cards: CardRow[] };
+    setCardsByRole((prev) => ({ ...prev, [roleId]: json.cards }));
+    // 服务端状态 → 本地视图态
+    setReadIds((prev) => {
+      const next = new Set(prev);
+      for (const c of json.cards) if (c.disposition === "read") next.add(c.id);
+      return next;
+    });
+    setSnoozedIds((prev) => {
+      const next = new Set(prev);
+      for (const c of json.cards) if (c.disposition === "snoozed") next.add(c.id);
+      return next;
+    });
+    setFavorites((prev) => {
+      const next = new Set(prev);
+      for (const c of json.cards) if (c.favorite) next.add(c.id);
+      return next;
+    });
+  }, []);
 
   const select = useCallback(
     (id: string) => {
@@ -73,14 +84,22 @@ export default function CommandDeck() {
       try {
         localStorage.setItem("octopus:lastTheater", id);
       } catch {}
-      // FR-3：进入战区即清零——该战区高优全部转已读（弱化不是消失）
-      const idx = roles.findIndex((r) => r.id === id);
-      const high = fixturesForTheater(idx)
-        .filter((c) => c.score >= 4 && !c.failed)
-        .map((c) => c.id);
-      setReadIds((prev) => new Set([...prev, ...high]));
+      void fetchCards(id);
+      // FR-3：进入战区即清零——高优未读批量转已读（落库）
+      const rows = cardsByRole[id] ?? [];
+      const unread = rows.filter((c) => c.state === "scored" && (c.score ?? 0) >= 4 && !readIds.has(c.id));
+      if (unread.length > 0) {
+        setReadIds((prev) => new Set([...prev, ...unread.map((c) => c.id)]));
+        for (const c of unread) {
+          void fetch("/api/state", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ itemId: c.id, roleId: id, action: "read" }),
+          });
+        }
+      }
     },
-    [roles],
+    [cardsByRole, readIds, fetchCards],
   );
 
   // 冷加载：幕僚 → 停留记忆（FR-1）→ 深链（R8 落地规格）
@@ -105,24 +124,68 @@ export default function CommandDeck() {
       setLoading(false);
       if (window.location.search) window.history.replaceState({}, "", window.location.pathname);
     })();
-  }, [select]);
-
-  // AD-15 轮询通道：30s；摘要行时间戳 = 轮询面
-  useEffect(() => {
-    const poll = async () => {
-      try {
-        const res = await fetch("/api/counts");
-        const json = (await res.json()) as Counts;
-        setCounts(json);
-        setPolledAt(json.generatedAt);
-      } catch {
-        /* 离线：静默重试 */
-      }
-    };
-    void poll();
-    const t = setInterval(poll, 30_000);
-    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // AD-15 轮询：counts 30s；顺带刷新当前战区卡片
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch("/api/counts");
+      const json = (await res.json()) as Counts;
+      setCounts(json);
+      if (activeId) void fetchCards(activeId);
+    } catch {
+      /* 离线静默重试 */
+    }
+  }, [activeId, fetchCards]);
+
+  useEffect(() => {
+    void refresh();
+    const t = setInterval(refresh, 30_000);
+    return () => clearInterval(t);
+  }, [refresh]);
+
+  const cards: DeckCard[] = useMemo(() => {
+    const rows = cardsByRole[activeId ?? ""] ?? [];
+    return rows.map((c) => ({
+      id: c.id,
+      score: c.score ?? 0,
+      title: c.title,
+      actionNote: c.actionNote ?? "",
+      sources: c.sources,
+      publishedAt: c.publishedAt ?? "",
+      failed: c.state !== "scored", // failed + 待评估 → 待处理段
+    }));
+  }, [cardsByRole, activeId]);
+  const cardRows = useMemo(() => cardsByRole[activeId ?? ""] ?? [], [cardsByRole, activeId]);
+  const sections = useMemo(
+    () => orderCards(cards, { readIds, snoozedIds }),
+    [cards, readIds, snoozedIds],
+  );
+  const flat = useMemo(
+    () => [...sections.highUnread, ...sections.highRead, ...(lowOpen ? sections.low : []), ...sections.failed],
+    [sections, lowOpen],
+  );
+
+  const post = useCallback(async (itemId: string, action: string) => {
+    if (!activeId) return;
+    await fetch("/api/state", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemId, roleId: activeId, action }),
+    });
+  }, [activeId]);
+
+  const snooze = useCallback(
+    (cardId: string) => {
+      setSnoozedIds((p) => new Set([...p, cardId]));
+      setSnoozeToast({ id: cardId });
+      if (snoozeTimer.current) clearTimeout(snoozeTimer.current);
+      snoozeTimer.current = setTimeout(() => setSnoozeToast(null), SNOOZE_UNDO_MS);
+      void post(cardId, "snooze");
+    },
+    [post],
+  );
 
   // 键盘模型（UX spine）：守卫先行；Esc 恒例外
   useEffect(() => {
@@ -143,6 +206,7 @@ export default function CommandDeck() {
           return next;
         });
         setSnoozeToast(null);
+        void post(snoozeToast.id, "unsnooze");
         return;
       }
       if (/^[1-9]$/.test(e.key)) {
@@ -163,26 +227,29 @@ export default function CommandDeck() {
       if (e.key === "s") {
         setFavorites((prev) => new Set([...prev, card.id]));
         setReadIds((prev) => new Set([...prev, card.id]));
+        void post(card.id, "favorite");
+        void post(card.id, "read");
       } else if (e.key === "Enter") {
-        if (card.sources[0]) window.open(card.sources[0].url, "_blank");
+        if (card.sources[0] && card.sources[0].url !== "#") window.open(card.sources[0].url, "_blank");
         setReadIds((prev) => new Set([...prev, card.id]));
+        void post(card.id, "read");
       } else if (e.key === "x") {
-        snooze(card.id); // FR-2 搁置：即时生效 + 5 秒 u 撤销
+        snooze(card.id); // FR-2：即时生效 + 5 秒 u 撤销
       } else if (e.key === "n") {
-        // FR-7 降噪直通（前半形态）：≤2 交互落降噪红线编辑区
         const role = roles[activeIdx];
         if (role) window.location.href = `/roles?edit=${role.id}&focus=noise`;
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [roles, activeIdx, flat, focusedIdx, snoozeToast, select, snooze]);
+  }, [roles, activeIdx, flat, focusedIdx, snoozeToast, select, snooze, post]);
 
-  const minutesAgo = polledAt
-    ? Math.max(0, Math.round((Date.now() - new Date(polledAt).getTime()) / 60_000))
+  const minutesAgo = counts
+    ? Math.max(0, Math.round((Date.now() - new Date(counts.generatedAt).getTime()) / 60_000))
     : null;
   const total = sections.highUnread.length + sections.highRead.length + sections.low.length;
   const noiseHref = roles[activeIdx] ? `/roles?edit=${roles[activeIdx].id}&focus=noise` : "/roles";
+  const rowOf = (id: string) => cardRows.find((c) => c.id === id);
 
   if (loading) {
     return (
@@ -209,13 +276,11 @@ export default function CommandDeck() {
 
   return (
     <main className="mx-auto max-w-4xl p-6">
-      {/* 顶栏：战区 Tab 行 + 摘要 + 不健康警示 */}
+      {/* 顶栏：战区 Tab 行 + 摘要 + 警示 */}
       <div className="bg-background sticky top-0 z-10 -mx-6 mb-4 border-b px-6 pt-4 pb-2">
         <div className="flex items-center gap-1 overflow-x-auto">
-          {roles.map((r, i) => {
-            const unread = fixturesForTheater(i).filter(
-              (c) => c.score >= 4 && !c.failed && !readIds.has(c.id) && r.id !== activeId,
-            ).length;
+          {roles.map((r) => {
+            const unread = r.id === activeId ? 0 : (counts?.theaters[r.id]?.highUnread ?? 0);
             return (
               <button
                 key={r.id}
@@ -244,33 +309,44 @@ export default function CommandDeck() {
                 <span className="text-destructive ml-1 font-semibold">{counts!.sourceUnhealthy}</span>
               )}
             </a>
+            <a href="/favorites" className="text-muted-foreground hover:text-foreground">灵感库</a>
             <button className="text-muted-foreground hover:text-foreground" onClick={() => setShowCheat((v) => !v)} aria-label="快捷键速查">?</button>
           </div>
         </div>
-        <div className="text-muted-foreground mt-1 text-xs">
-          {sections.highUnread.length} 条高优未读 · 共 {total} 条 · 最近更新{" "}
-          {minutesAgo === null ? "—" : minutesAgo === 0 ? "刚刚" : `${minutesAgo} 分钟前`}
+        <div className="mt-1 flex items-center gap-3 text-xs">
+          <span className="text-muted-foreground">
+            {sections.highUnread.length} 条高优未读 · 共 {total} 条 · 最近更新{" "}
+            {minutesAgo === null ? "—" : minutesAgo === 0 ? "刚刚" : `${minutesAgo} 分钟前`}
+          </span>
+          {counts?.budgetPaused && (
+            <span className="font-medium text-[#E5B567]">评估暂停：日预算触顶，次日 00:00 自动恢复</span>
+          )}
         </div>
       </div>
 
-      {/* 卡片流：构成裁决（高优未读 → 高优已读弱化 → 低分折叠 → 失败尾段） */}
+      {/* 卡片流：构成裁决 */}
       <div className="space-y-3">
         {[...sections.highUnread, ...sections.highRead].map((c) => (
           <CardView
             key={c.id}
             card={c}
+            row={rowOf(c.id)}
             muted={sections.highRead.includes(c)}
             focused={flat[focusedIdx]?.id === c.id}
             favorite={favorites.has(c.id)}
             highlight={highlightId.current === c.id}
             noiseHref={noiseHref}
             onOpen={() => {
-              if (c.sources[0]) window.open(c.sources[0].url, "_blank");
+              const url = rowOf(c.id)?.sources.find((s) => s.url !== "#")?.url;
+              if (url) window.open(url, "_blank");
               setReadIds((p) => new Set([...p, c.id]));
+              void post(c.id, "read");
             }}
             onFavorite={() => {
               setFavorites((p) => new Set([...p, c.id]));
               setReadIds((p) => new Set([...p, c.id]));
+              void post(c.id, "favorite");
+              void post(c.id, "read");
             }}
             onSnooze={() => snooze(c.id)}
           />
@@ -286,13 +362,20 @@ export default function CommandDeck() {
                 <CardView
                   key={c.id}
                   card={c}
+                  row={rowOf(c.id)}
                   muted
                   focused={flat[focusedIdx]?.id === c.id}
                   favorite={favorites.has(c.id)}
                   highlight={false}
                   noiseHref={noiseHref}
-                  onOpen={() => c.sources[0] && window.open(c.sources[0].url, "_blank")}
-                  onFavorite={() => setFavorites((p) => new Set([...p, c.id]))}
+                  onOpen={() => {
+                    const url = rowOf(c.id)?.sources.find((s) => s.url !== "#")?.url;
+                    if (url) window.open(url, "_blank");
+                  }}
+                  onFavorite={() => {
+                    setFavorites((p) => new Set([...p, c.id]));
+                    void post(c.id, "favorite");
+                  }}
                   onSnooze={() => snooze(c.id)}
                 />
               ))}
@@ -301,11 +384,11 @@ export default function CommandDeck() {
 
         {sections.failed.length > 0 && (
           <div className="rounded-md border border-dashed p-3">
-            <div className="text-muted-foreground mb-2 text-sm">评估失败 · 待处理（不参与角标）</div>
+            <div className="text-muted-foreground mb-2 text-sm">待处理（评估失败或评估中，不参与角标）</div>
             {sections.failed.map((c) => (
               <div key={c.id} className="text-muted-foreground flex items-center justify-between py-1 text-sm">
                 <span className="truncate">{c.title}</span>
-                <span className="text-xs">已重试一次 · 手动重评属后半</span>
+                <span className="text-xs">{rowOf(c.id)?.state === "failed" ? "已重试一次" : "待评估"}</span>
               </div>
             ))}
           </div>
@@ -317,7 +400,7 @@ export default function CommandDeck() {
           </Button>
         )}
         {total === 0 && sections.failed.length === 0 && (
-          <p className="text-muted-foreground text-sm">该战区暂无情报。</p>
+          <p className="text-muted-foreground text-sm">该战区暂无情报。新建幕僚后可用「重新评估过去 24 小时」回溯。</p>
         )}
       </div>
 
@@ -334,6 +417,7 @@ export default function CommandDeck() {
                 return n;
               });
               setSnoozeToast(null);
+              void post(snoozeToast.id, "unsnooze");
             }}
           >
             撤销（u）
@@ -341,7 +425,6 @@ export default function CommandDeck() {
         </div>
       )}
 
-      {/* `?` 速查 */}
       {showCheat && (
         <div className="fixed right-6 bottom-6 z-20 rounded-md border bg-background p-4 text-sm shadow">
           <div className="mb-2 font-medium">快捷键</div>
@@ -358,6 +441,7 @@ export default function CommandDeck() {
 
 function CardView(props: {
   card: DeckCard;
+  row?: CardRow;
   muted: boolean;
   focused: boolean;
   favorite: boolean;
@@ -367,7 +451,7 @@ function CardView(props: {
   onFavorite: () => void;
   onSnooze: () => void;
 }) {
-  const { card, muted, focused, favorite, highlight } = props;
+  const { card, row, muted, focused, favorite, highlight } = props;
   return (
     <article
       className={`group rounded-md border p-4 ${muted ? "opacity-60" : ""} ${
@@ -375,20 +459,22 @@ function CardView(props: {
       } ${highlight ? "animate-pulse border-[#4CC38A]" : ""}`}
     >
       <div className="flex items-start gap-3">
-        <span
-          className={`mt-0.5 rounded px-1.5 py-0.5 font-mono text-xs font-semibold ${
-            card.score >= 4
-              ? "bg-[#4CC38A]/15 text-[#4CC38A]"
-              : "bg-muted text-muted-foreground"
-          }`}
-        >
-          {card.score}
-        </span>
+        {card.failed ? (
+          <span className="bg-muted text-muted-foreground mt-0.5 rounded px-1.5 py-0.5 font-mono text-xs">…</span>
+        ) : (
+          <span
+            className={`mt-0.5 rounded px-1.5 py-0.5 font-mono text-xs font-semibold ${
+              card.score >= 4 ? "bg-[#4CC38A]/15 text-[#4CC38A]" : "bg-muted text-muted-foreground"
+            }`}
+          >
+            {card.score}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-medium">{card.title}</h2>
-          {card.actionNote && <p className="text-muted-foreground mt-1 text-sm">{card.actionNote}</p>}
+          {row?.actionNote && <p className="text-muted-foreground mt-1 text-sm">{row.actionNote}</p>}
           <div className="mt-2 flex items-center gap-2 text-xs">
-            {card.sources.map((s) => (
+            {row?.sources.map((s) => (
               <a
                 key={s.url}
                 href={s.url}
@@ -399,20 +485,23 @@ function CardView(props: {
                 {s.label}
               </a>
             ))}
-            <span className="text-muted-foreground">
-              {new Date(card.publishedAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
-            </span>
+            {card.publishedAt && (
+              <span className="text-muted-foreground">
+                {new Date(card.publishedAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+              </span>
+            )}
             {favorite && <Badge variant="outline">已收藏</Badge>}
           </div>
-          {/* 四操作：hover 显露、键盘恒可达（焦点环内 opacity-100） */}
-          <div className="mt-2 flex gap-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-            <Button variant="ghost" size="sm" onClick={props.onFavorite} aria-keyshortcuts="s">收藏（s）</Button>
-            <Button variant="ghost" size="sm" onClick={props.onOpen} aria-keyshortcuts="Enter">原文（Enter）</Button>
-            <Button variant="ghost" size="sm" onClick={props.onSnooze} aria-keyshortcuts="x">搁置（x）</Button>
-            <a href={props.noiseHref} aria-keyshortcuts="n" className="inline-flex h-8 items-center rounded-md px-3 text-sm hover:bg-accent">
-              降噪（n）
-            </a>
-          </div>
+          {!card.failed && (
+            <div className="mt-2 flex gap-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+              <Button variant="ghost" size="sm" onClick={props.onFavorite} aria-keyshortcuts="s">收藏（s）</Button>
+              <Button variant="ghost" size="sm" onClick={props.onOpen} aria-keyshortcuts="Enter">原文（Enter）</Button>
+              <Button variant="ghost" size="sm" onClick={props.onSnooze} aria-keyshortcuts="x">搁置（x）</Button>
+              <a href={props.noiseHref} aria-keyshortcuts="n" className="inline-flex h-8 items-center rounded-md px-3 text-sm hover:bg-accent">
+                降噪（n）
+              </a>
+            </div>
+          )}
         </div>
       </div>
     </article>
