@@ -114,7 +114,8 @@ describe("AD-18⑤ jobs.type 闭合枚举", () => {
 
   it("源码中出现的 job 类型字面量都在枚举内", () => {
     const members = new Set(SPINE_ENUM);
-    const literal = /["']((?:fetch|evaluate|notify|retention|platform)\.[a-z]+(?:\.[a-z]+)*)["']/g;
+    // 只扫 type 上下文（job 类型位）；日志 stage 名等叙述性字符串不算 job 类型
+    const literal = /type\s*:\s*["']((?:fetch|evaluate|notify|retention|platform)\.[a-z]+(?:\.[a-z]+)*)["']/g;
     for (const f of walk(src())) {
       const text = readFileSync(f, "utf8");
       for (const m of text.matchAll(literal)) {
