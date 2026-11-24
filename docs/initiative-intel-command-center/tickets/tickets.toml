@@ -48,3 +48,27 @@ title = "v1 微调：写者断言·全文抓取·备份策略"
 description = "补齐 AD-18② 表域写者断言（Phase 1 业务表已全就位，五断言全落真齿）；readability 全文抓取升级评估输入（清洗深度从 feed 自带正文升级为原文全文，FR-24 截断作用于全文）；SQLite 备份策略定档并写 AGENTS.md Gotchas。"
 covers = ["R6"]
 after = [{ epic = 5, needs = "Phase 1 全链收官基线" }]
+
+[[epic]]
+id = 7
+slug = "epic-embed-batch-backfill"
+title = "Phase2/E1：批量 embed + 存量补算"
+description = "EmbeddingPort 改 embedMany 批量（一次 API 多条，请求数 /N 直接缓解智谱 429 配额）；聚合按批降级不炸 job；新增 aggregate.reembed 每日自产（扫 embedding IS NULL 补算，429 期降级条目自愈）+ 手动重嵌端点；jobs.type 枚举⑤同步。"
+covers = ["R6"]
+after = [{ epic = 6, needs = "五断言全齿基线与真实运行稳态" }]
+
+[[epic]]
+id = 8
+slug = "epic-cn-sources-rsshub"
+title = "Phase2/E2：中文生态源（RSSHub 自托管）"
+description = "compose profiles:[cn] 自托管 RSSHub 服务（PRD §6.2 v2 项闭合）；fetcher 适配器加 TRUSTED_FETCH_HOSTS 精确 host 信任名单（compose 内网自托管源受控逃逸 AD-8 SSRF 拦截，其余私网仍 fail-closed）；env 双向闭环登记；中文源从此经标准 RSS 管道入流。"
+covers = ["R6"]
+after = [{ epic = 7, needs = "批量 embed 与归并就绪（多源才有归并活干）" }]
+
+[[epic]]
+id = 9
+slug = "epic-eval-calibration"
+title = "Phase2/E3：评估校准工具包"
+description = "golden-scan 升级为完整标注工作流：按幕僚抽样 30~50 条（覆盖分数段）→ 键盘逐条标注（该推/不该推）→ 门槛扫描报告（score≥4 精确率/召回率）→ 阈值建议输出（OQ-8：score≥4 的 4 应是标出来的而非拍的）。标注本身挂 owner；151 条真实评分 0 高优的校准刚需。"
+covers = ["R7"]
+after = [{ epic = 8, needs = "多源数据让分布更有意义（串行执行序）" }]
