@@ -63,11 +63,13 @@ describe("AD-18③ URL 归一化单点", () => {
 describe("AD-18④ env 双向闭环", () => {
   it("代码读的每个 env 在模板里，模板每个条目有代码读", () => {
     // 防的事故：代码读了未登记的 env（部署时静默缺配置），或模板列了没人读的死键（凭证清单撒谎）。
+    // 框架自注入变量（非运营者配置）不属闭环范围。
+    const FRAMEWORK_INTERNAL = new Set(["NEXT_RUNTIME"]);
     const examplePath = join(ROOT, ".env.example");
     const codeVars = new Set<string>();
     for (const f of walk(src())) {
       for (const m of readFileSync(f, "utf8").matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)) {
-        codeVars.add(m[1]);
+        if (!FRAMEWORK_INTERNAL.has(m[1])) codeVars.add(m[1]);
       }
     }
     let templateVars: Set<string>;

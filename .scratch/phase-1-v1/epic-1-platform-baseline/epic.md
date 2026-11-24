@@ -30,6 +30,6 @@ created: 2026-11-24
 | 02 | SQLite 基座 + 迁移机制 + jobs 表 | 01 | PRAGMA 单处、可重放迁移、DATABASE_PATH 闭环断言④ | ✅ |
 | 03 | job 机制：AD-11 全套 | 02 | 原子领取/租约/dedupe/闭合枚举+⑤、platform.heartbeat | ✅ |
 | 04 | worker 宿主：cron 心跳循环 | 03 | worker 入口每分钟 tick、领取完成心跳 job、结构化日志 | ✅ |
-| 05 | app 心跳端点 + 空壳页真健康 | 04 | 三方健康端点（活性从 jobs 推导，不加表） | ⬜ |
+| 05 | app 心跳端点 + 空壳页真健康 | 04 | 三方健康端点（活性从 jobs 推导，不加表） | ✅ |
 | 06 | compose 双服务 + 冒烟 | 05 | `just up` 一条命令全起、人工冒烟清单过 | ⬜ |
 | 07 | 收尾：GitHub 私有仓 + CI 生效 + State truth | 06 | push、Actions 首跑绿、AGENTS 登记、壳 Done-when 全勾 | ⬜ |
