@@ -94,6 +94,7 @@ export function failJob(db: Db, id: string, error: string, now: string): void {
 export interface StageDeps {
   fetcher?: import("../../shared/ports/fetcher").FetcherPort;
   embed?: import("../../shared/ports/embedding").EmbeddingPort | null;
+  llm?: import("../../shared/ports/llm").LlmPort | null;
 }
 
 export async function runJob(db: Db, job: JobRow, now: string, deps: StageDeps = {}): Promise<void> {
@@ -102,6 +103,21 @@ export async function runJob(db: Db, job: JobRow, now: string, deps: StageDeps =
       // 心跳的唯一产出：完成戳本身。05 以最近完成的心跳行推导 worker 活性。
       completeJob(db, job.id, now);
       break;
+    case "evaluate.item":
+    case "evaluate.backfill": {
+      if (!deps.llm) {
+        failJob(db, job.id, "评估缺 LLM 端口依赖（未配置 LLM_API_KEY）", now);
+        return;
+      }
+      try {
+        const { runEvaluateJob } = await import("./evaluateStage");
+        await runEvaluateJob(db, job, deps.llm, now);
+        completeJob(db, job.id, now);
+      } catch (e) {
+        failJob(db, job.id, `评估 job 失败：${String(e).slice(0, 300)}`, now);
+      }
+      break;
+    }
     case "fetch.tick": {
       if (!deps.fetcher) {
         failJob(db, job.id, "fetch.tick 缺 fetcher 端口依赖（AD-3）", now);

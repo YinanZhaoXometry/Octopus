@@ -19,6 +19,7 @@ export interface AggregateResult {
   merged: number; // 并入已有 item 的条目数
   created: number; // 1:1 新建 item 的条目数
   usageRows: number;
+  itemIds: string[]; // 本 tick 涉及的 items（fan-out 评估用，FR-21）
 }
 
 export async function runAggregation(
@@ -38,7 +39,7 @@ export async function runAggregation(
     archived_on_arrival: number;
   }>;
 
-  const out: AggregateResult = { merged: 0, created: 0, usageRows: 0 };
+  const out: AggregateResult = { merged: 0, created: 0, usageRows: 0, itemIds: [] };
 
   for (const entry of pending) {
     const archived = entry.archived_on_arrival === 1;
@@ -72,6 +73,7 @@ export async function runAggregation(
         );
         db.prepare("UPDATE raw_entries SET item_id = ? WHERE id = ?").run(target.id, entry.id);
         out.merged += 1;
+        out.itemIds.push(target.id);
         continue;
       }
     }
@@ -97,6 +99,7 @@ export async function runAggregation(
     db.prepare("UPDATE raw_entries SET item_id = ? WHERE id = ?").run(itemId, entry.id);
     if (vector && !archived) vecInsert(db, itemId, vector);
     out.created += 1;
+    out.itemIds.push(itemId);
   }
 
   if (pending.length > 0) {
@@ -109,4 +112,11 @@ export async function runAggregation(
     });
   }
   return out;
+}
+
+/** 桥接（fetch 聚合尾调用）：活跃幕僚 × 本 tick items → evaluate.item 入队（FR-21，动态引避环）。 */
+export async function fanOutViaStage(db: Db, itemIds: string[], now: string): Promise<number> {
+  if (itemIds.length === 0) return 0;
+  const { fanOutEvaluations } = await import("./evaluateStage");
+  return fanOutEvaluations(db, itemIds, now);
 }

@@ -72,6 +72,7 @@ function RolesInner() {
   const [genError, setGenError] = useState("");
   const [generating, setGenerating] = useState(false);
   const [view, setView] = useState<"form" | "prompt">("form");
+  const [bfMsg, setBfMsg] = useState("");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/roles");
@@ -392,7 +393,20 @@ function RolesInner() {
             </div>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="gap-2">
+            {bfMsg && <span className="text-muted-foreground mr-auto text-xs">{bfMsg}</span>}
+            {whitebox?.id && (
+              <Button
+                variant="secondary"
+                onClick={async () => {
+                  const res = await fetch(`/api/roles/${whitebox.id}/backfill`, { method: "POST" });
+                  const j = (await res.json()) as { queued?: boolean };
+                  setBfMsg(j.queued ? "回溯进行中（后台继续，24h 窗口）" : "今日回溯已在队列/已完成（幂等）");
+                }}
+              >
+                重新评估过去 24 小时
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setWhitebox(null)}>
               放弃（不保存）
             </Button>
