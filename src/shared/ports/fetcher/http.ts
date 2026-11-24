@@ -72,8 +72,34 @@ function disallowed(rules: RobotsRule, pathname: string): boolean {
   return rules.disallow.some((p) => pathname.startsWith(p));
 }
 
+/**
+ * TRUSTED_FETCH_HOSTS（epic-8 票 01）：自托管源（如 compose 内 RSSHub）落在私网/环回，
+ * 精确 host:port 信任名单豁免**私网判定**——robots/UA/超时/scheme 白名单全部照旧（AD-8 其余纪律不动）。
+ * 条目 `host`（无端口）只匹配该 host 的默认端口 80/443；名单外 fail-closed。
+ */
+function trustedHostKeys(): Set<string> {
+  const raw = process.env.TRUSTED_FETCH_HOSTS ?? "";
+  return new Set(
+    raw
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
+function isTrusted(hostname: string, port: string, protocol: string): boolean {
+  const trusted = trustedHostKeys();
+  const host = hostname.toLowerCase();
+  if (trusted.has(`${host}:${port}`)) return true;
+  const defaultPort = protocol === "https:" ? "443" : "80";
+  return port === defaultPort && trusted.has(host);
+}
+
 export function createHttpFetcher(options: FetcherOptions = {}): FetcherPort {
   async function assertPublic(origin: string, hostname: string): Promise<void> {
+    const u = new URL(origin);
+    const effectivePort = u.port || (u.protocol === "https:" ? "443" : "80");
+    if (isTrusted(hostname, effectivePort, u.protocol)) return; // 名单内：豁免私网判定（robots 照旧在外层）
     if (hostname === "localhost") throw new Error(`AD-8：私网/环回地址拒绝（${hostname}）`);
     const v = isIP(hostname);
     const addrs =

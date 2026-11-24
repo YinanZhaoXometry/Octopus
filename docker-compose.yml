@@ -26,5 +26,11 @@ services:
       - octopus-data:/data
     command: ["pnpm", "exec", "tsx", "worker.ts"]
 
+  rsshub:
+    image: diygod/rsshub
+    profiles: ["cn"] # 按需：just up-cn；中文生态源自托管（epic-8）
+    ports:
+      - "1200:1200"
+
 volumes:
   octopus-data:

@@ -121,6 +121,7 @@ Boolean env parse: only the exact string `true` counts as on.
 | `LOCAL_TZ` | `src/shared/platform/env.ts`（localDate） | 次日边界/免打扰窗口/Backfill 日期折算时区。缺省 Asia/Shanghai。 |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | `src/shared/ports/push/webpush.ts` | Web Push（FR-25）；无 key → 通知通道关闭（不写 notifications 行，高优仍计角标）。 |
 | `PUBLIC_BASE_URL` | `src/modules/pipeline/notify.ts` | 推送深链基地址（点击通知打开的 origin）。缺省 http://localhost:3000。 |
+| `TRUSTED_FETCH_HOSTS` | `src/shared/ports/fetcher/http.ts`（isTrusted） | 自托管源信任名单（epic-8）：逗号分隔 host:port **精确匹配**豁免 AD-8 私网判定（robots/UA/超时照旧，名单外 fail-closed）。缺省空=零豁免。 |
 
 Remote: `github.com/YinanZhaoXometry/octopus`（private），2026-11-24 登记
 （epic-1 票 07）——push main，CI 随 push/PR 触发。
@@ -128,6 +129,9 @@ Remote: `github.com/YinanZhaoXometry/octopus`（private），2026-11-24 登记
 ## Gotchas
 New entries land here, dated: **<symptom>** (<date>): <root cause>. <imperative rule.>
 
+- **中文生态源要自托管 RSSHub，不是加公共实例** (2026-11-25): `just up-cn`（compose profile cn，
+  镜像 ~1GB 按需拉取）起 RSSHub 于宿主 1200；`.env` 设 `TRUSTED_FETCH_HOSTS=127.0.0.1:1200`；
+  源管理页加 `http://127.0.0.1:1200/<route>`（route 查 docs.rsshub.app）。默认 `just up` 不含它。
 - **数据库零备份 = 磁盘一坏全部个人决策档案丢失** (2026-11-24): SQLite 是唯一
   状态（AD-12），评估/幕僚配置/收藏永久保留（PRD §7 数据主权），没有第二副本。
   worker 每日自产 `platform.backup`（better-sqlite3 备份 API，WAL 一致快照）写

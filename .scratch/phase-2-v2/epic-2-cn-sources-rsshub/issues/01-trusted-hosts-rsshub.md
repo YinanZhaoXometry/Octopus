@@ -4,11 +4,11 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done 2026-11-25
 
-- [ ] 信任名单命中（127.0.0.1 精确端口）→ fetch 成功（fixture server）
-- [ ] 未列私网/环回 → 照旧连接前拒绝（零请求证明）；精确匹配：列 :1200 时 :1201 仍拒
-- [ ] robots 对信任 host 照常生效（Disallow 降级不抓）
-- [ ] `TRUSTED_FETCH_HOSTS` 进 .env.example（④闭环绿）+ AGENTS.md State truth 行
-- [ ] compose `rsshub` 服务（profiles:["cn"]、1200:1200）+ `just up-cn` recipe；默认 `just up` 零变化
-- [ ] AGENTS.md Gotchas：RSSHub 加源示例（含智谱 429 现状关联提示）；`just spec` 全绿
+- [x] 信任名单命中（127.0.0.1 精确端口）→ fetch 成功（fixture server）
+- [x] 未列私网/环回 → 照旧连接前拒绝（零请求证明）；精确匹配：列 :1200 时 :1201 仍拒
+- [x] robots 对信任 host 照常生效（Disallow 降级不抓）
+- [x] `TRUSTED_FETCH_HOSTS` 进 .env.example（④闭环绿）+ AGENTS.md State truth 行
+- [x] compose `rsshub` 服务（profiles:["cn"]、1200:1200）+ `just up-cn` recipe；默认 `just up` 零变化
+- [x] AGENTS.md Gotchas：RSSHub 加源示例（含智谱 429 现状关联提示）；`just spec` 全绿

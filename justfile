@@ -14,6 +14,10 @@ dev:
 up:
     docker compose up -d --build
 
+# 中文生态源：另起自托管 RSSHub（profile cn，宿主 1200）。默认 up 不含它。
+up-cn:
+    docker compose --profile cn up -d
+
 # ALL gates, every stack。CI 跑同一步骤与顺序；首个失败即非零退出。
 spec:
     pnpm exec tsc --noEmit

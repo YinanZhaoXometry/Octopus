@@ -72,3 +72,51 @@ describe("fetcher 端口适配器（AD-8 安全抓取面）", async () => {
     expect(privateHits).toBe(0);
   });
 });
+
+describe("TRUSTED_FETCH_HOSTS 精确信任名单（epic-8 票 01：自托管 RSSHub 受控逃逸）", async () => {
+  const { createHttpFetcher } = await import("../src/shared/ports/fetcher/http");
+  const original = process.env.TRUSTED_FETCH_HOSTS;
+  const restore = () => {
+    if (original === undefined) delete process.env.TRUSTED_FETCH_HOSTS;
+    else process.env.TRUSTED_FETCH_HOSTS = original;
+  };
+
+  it("名单内精确 host:port → 私网判定豁免，fetch 成功", async () => {
+    process.env.TRUSTED_FETCH_HOSTS = `127.0.0.1:${port}`;
+    const f = createHttpFetcher(); // 生产模式：无 allowLoopbackForTest
+    const r = await f.fetch(`http://127.0.0.1:${port}/ok`);
+    expect(r.status).toBe(200);
+    expect(r.body).toContain("hello octopus");
+    restore();
+  });
+
+  it("精确匹配：列 :1200 不豁免 :1201——名单外照旧连接前拒绝", async () => {
+    process.env.TRUSTED_FETCH_HOSTS = `127.0.0.1:1200`;
+    let hits = 0;
+    const solo = createServer((_req, res) => {
+      hits++;
+      res.end("never");
+    });
+    await new Promise<void>((r) => solo.listen(0, "127.0.0.1", r));
+    const other = (solo.address() as { port: number }).port; // ≠1200 的随机端口
+    const f = createHttpFetcher();
+    await expect(f.fetch(`http://127.0.0.1:${other}/ok`)).rejects.toThrow(/AD-8/);
+    expect(hits).toBe(0); // 零请求证明
+    solo.close();
+    restore();
+  });
+
+  it("robots 对信任 host 照常生效（豁免的只是私网判定）", async () => {
+    process.env.TRUSTED_FETCH_HOSTS = `127.0.0.1:${port}`;
+    const f = createHttpFetcher();
+    await expect(f.fetch(`http://127.0.0.1:${port}/private/secret`)).rejects.toThrow(/robots/);
+    restore();
+  });
+
+  it("无端口条目只匹配默认端口（80/443），带端口 URL 不豁免", async () => {
+    process.env.TRUSTED_FETCH_HOSTS = "127.0.0.1";
+    const f = createHttpFetcher();
+    await expect(f.fetch(`http://127.0.0.1:${port}/ok`)).rejects.toThrow(/AD-8/);
+    restore();
+  });
+});
