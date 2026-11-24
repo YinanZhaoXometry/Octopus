@@ -4,7 +4,7 @@ title: "幕僚工厂与评估引擎"
 parent: initiative-intel-command-center
 covers: ["R3", "R4", "R7"]
 after: ["epic-ingest-pipeline"]
-refined: false
+refined: true
 risk: high
 ---
 
@@ -35,6 +35,8 @@ risk: high
 - Touch point：`roles` 模块、pipeline 评估阶段、`shared/ports` LLM/embedding 适配器与计量、`llm_receipts`/`usage_log` 表。
 
 ## References
+
+- spec（前半）— `../../../../.scratch/phase-1-v1/epic-3-roles-and-evaluation/spec.md`（**refine 产物 2026-11-24**：grill 一问——无 key 手动起草兜底；schema/编译器/热键/参谋长契约全定夺）
 
 - parent — `../../initiative-intel-command-center.md`（R3、R4、R7）
 - architecture — `../../architecture-intel-command-center/architecture-intel-command-center.md`（AD-3/4/7/9/11/12/13/16、AIHOT 采纳注记）
