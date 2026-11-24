@@ -41,10 +41,21 @@ describe("fetcher 端口适配器（AD-8 安全抓取面）", async () => {
     expect(r.body).toContain("hello octopus");
   });
 
-  it("SSRF：环回地址在连接前拒绝——fixture server 一个请求都没收到", async () => {
-    const f = createHttpFetcher({ robotsDisabled: true });
-    await expect(f.fetch(`http://127.0.0.1:${port}/ok`)).rejects.toThrow(/私网|环回/);
-    expect(okHits).toBe(0);
+  it("SSRF：环回地址在连接前拒绝——独立计数器证明零请求到达", async () => {
+    let hits = 0;
+    const solo = createServer((_req, res) => {
+      hits++;
+      res.end("should never happen");
+    });
+    await new Promise<void>((r) => solo.listen(0, "127.0.0.1", r));
+    const soloPort = (solo.address() as { port: number }).port;
+    try {
+      const f = createHttpFetcher({ robotsDisabled: true });
+      await expect(f.fetch(`http://127.0.0.1:${soloPort}/ok`)).rejects.toThrow(/私网|环回/);
+      expect(hits).toBe(0);
+    } finally {
+      await new Promise<void>((r) => solo.close(() => r()));
+    }
   });
 
   it("scheme 白名单：非 http(s) 拒绝", async () => {
