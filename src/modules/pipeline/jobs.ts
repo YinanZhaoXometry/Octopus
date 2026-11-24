@@ -93,6 +93,7 @@ export function failJob(db: Db, id: string, error: string, now: string): void {
  */
 export interface StageDeps {
   fetcher?: import("../../shared/ports/fetcher").FetcherPort;
+  embed?: import("../../shared/ports/embedding").EmbeddingPort | null;
 }
 
 export async function runJob(db: Db, job: JobRow, now: string, deps: StageDeps = {}): Promise<void> {
@@ -108,7 +109,7 @@ export async function runJob(db: Db, job: JobRow, now: string, deps: StageDeps =
       }
       try {
         const { runFetchTick } = await import("./fetchStage");
-        const r = await runFetchTick(db, { fetcher: deps.fetcher, now });
+        const r = await runFetchTick(db, { fetcher: deps.fetcher, embed: deps.embed ?? null, now });
         completeJob(db, job.id, now);
         console.log(
           JSON.stringify({ ts: now, module: "pipeline", stage: "fetch.tick", scanned: r.scanned, inserted: r.inserted, failures: r.failures }),

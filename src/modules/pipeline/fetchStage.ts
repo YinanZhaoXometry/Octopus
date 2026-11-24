@@ -18,7 +18,8 @@ export const OLD_DOC_HOURS = 48; // AD-17 旧档准入
 
 export interface FetchTickResult {
   scanned: number;
-  inserted: number;
+  inserted: number; // 仅 raw_entries 新增；聚合产出另列（AD-14）
+  aggregated: { merged: number; created: number };
   failures: number;
   results: Array<{ sourceId: string; ok: boolean; inserted: number; nextDueAt: string; error?: string }>;
 }
@@ -31,7 +32,10 @@ function hoursBetween(aIso: string, bIso: string): number {
   return (new Date(bIso).getTime() - new Date(aIso).getTime()) / 3_600_000;
 }
 
-export async function runFetchTick(db: Db, deps: { fetcher: FetcherPort; now: string }): Promise<FetchTickResult> {
+export async function runFetchTick(
+  db: Db,
+  deps: { fetcher: FetcherPort; embed?: import("../../shared/ports/embedding").EmbeddingPort | null; now: string },
+): Promise<FetchTickResult> {
   const interval = envInt("FETCH_INTERVAL_MIN", FETCH_INTERVAL_MIN_DEFAULT);
   const due = db
     .prepare(
@@ -42,7 +46,7 @@ export async function runFetchTick(db: Db, deps: { fetcher: FetcherPort; now: st
     )
     .all(deps.now) as Array<{ id: string; kind: string; url: string; due: string }>;
 
-  const out: FetchTickResult = { scanned: due.length, inserted: 0, failures: 0, results: [] };
+  const out: FetchTickResult = { scanned: due.length, inserted: 0, aggregated: { merged: 0, created: 0 }, failures: 0, results: [] };
 
   for (const source of due) {
     let ok = true;
@@ -116,6 +120,10 @@ export async function runFetchTick(db: Db, deps: { fetcher: FetcherPort; now: st
     if (!ok) out.failures += 1;
     out.results.push({ sourceId: source.id, ok, inserted, nextDueAt, error });
   }
+
+  // AD-1 阶段交接经 DB：fetch 写 raw_entries(item_id NULL) → 聚合 stage 消费待归并行
+  const { runAggregation } = await import("./aggregateStage");
+  out.aggregated = await runAggregation(db, { embed: deps.embed ?? null, now: deps.now });
 
   return out;
 }
