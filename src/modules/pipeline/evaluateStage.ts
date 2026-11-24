@@ -31,6 +31,7 @@ export async function runEvaluateJob(
   job: JobRow,
   llm: LlmPort,
   now: string,
+  deps: { push?: import("../../shared/ports/push").PushPort | null } = {},
 ): Promise<EvaluateRunResult> {
   const payload = JSON.parse(job.payload ?? "{}") as { itemId?: string; roleId?: string; since?: string };
   const out: EvaluateRunResult = { evaluated: 0, failed: 0, filtered: 0 };
@@ -54,6 +55,19 @@ export async function runEvaluateJob(
       origin: job.type === "evaluate.backfill" ? "backfill" : "realtime",
       now,
     });
+    if (r.state === "scored" && r.score !== undefined && r.score >= 4) {
+      // AD-13 通知阶段：realtime≥4 → 判据链（首达/活跃/免打扰）；backfill 不进
+      const { notifyScored } = await import("./notify");
+      await notifyScored(db, {
+        push: deps.push ?? null,
+        roleId,
+        itemId: item.id,
+        origin: job.type === "evaluate.backfill" ? "backfill" : "realtime",
+        score: r.score,
+        actionNote: (db.prepare("SELECT action_note FROM evaluations WHERE item_id=? AND role_id=?").get(item.id, roleId) as any)?.action_note ?? "",
+        now,
+      });
+    }
     if (r.state === "scored") out.evaluated += 1;
     else if (r.state === "filtered") out.filtered += 1;
     else if (r.state === "failed") out.failed += 1;

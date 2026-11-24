@@ -30,3 +30,16 @@ export function backfillStatus(db: Db, roleId: string, now: string): {
     .get(`backfill:${roleId}:${day}`) as { status: string } | undefined;
   return { queued: !!job, jobStatus: job?.status ?? null };
 }
+
+/** FR-22 手动重评：独立 dedupe（分钟级）——不撞首采幂等锁；回执命中则免费，failed/unknown 则重发（AD-7）。 */
+export function submitReEvaluate(db: Db, itemId: string, roleId: string, now: string): { queued: boolean } {
+  const minute = now.slice(0, 16);
+  const res = db
+    .prepare(
+      `INSERT INTO jobs (id, type, status, dedupe_key, payload, created_at)
+       VALUES (?, 'evaluate.item', 'pending', ?, ?, ?)
+       ON CONFLICT(dedupe_key) DO NOTHING`,
+    )
+    .run(ulid(), `eval:${itemId}:${roleId}:reval:${minute}`, JSON.stringify({ itemId, roleId }), now);
+  return { queued: res.changes > 0 };
+}

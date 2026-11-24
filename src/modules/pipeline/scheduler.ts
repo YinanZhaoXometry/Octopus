@@ -9,7 +9,7 @@ import { claimNext, enqueue, runJob, type JobRow, type StageDeps } from "./jobs"
  */
 export async function tick(
   db: Db,
-  opts: { now: string; fetcher?: StageDeps["fetcher"]; embed?: StageDeps["embed"]; llm?: StageDeps["llm"] },
+  opts: { now: string; fetcher?: StageDeps["fetcher"]; embed?: StageDeps["embed"]; llm?: StageDeps["llm"]; push?: StageDeps["push"] },
 ): Promise<{ action: "completed" | "idle"; jobId?: string }> {
   const minute = opts.now.slice(0, 16); // ISO 前缀 = UTC 分钟
   const { id, queued } = enqueue(db, {
@@ -21,6 +21,11 @@ export async function tick(
   if (opts.fetcher) {
     const f = enqueue(db, { type: "fetch.tick", dedupeKey: `fetch:${minute}`, now: opts.now });
     logEvent({ module: "pipeline", stage: "scheduler.enqueue", jobId: f.id, type: "fetch.tick", queued: f.queued });
+    // C4：每日一次正文保留清理（LOCAL_TZ 日期 dedupe）
+    const { envStr, localDate } = await import("../../shared/platform/env");
+    const day = localDate(opts.now, envStr("LOCAL_TZ", "Asia/Shanghai"));
+    const rt = enqueue(db, { type: "retention.sweep", dedupeKey: `retention:${day}`, now: opts.now });
+    if (rt.queued) logEvent({ module: "pipeline", stage: "scheduler.enqueue", jobId: rt.id, type: "retention.sweep", queued: true });
   }
 
   // 领空队列：本 tick 产出的 job 当 tick 消化完
@@ -28,7 +33,7 @@ export async function tick(
   for (;;) {
     const job: JobRow | undefined = claimNext(db, { now: opts.now });
     if (!job) break;
-    await runJob(db, job, opts.now, { fetcher: opts.fetcher, embed: opts.embed, llm: opts.llm });
+    await runJob(db, job, opts.now, { fetcher: opts.fetcher, embed: opts.embed, llm: opts.llm, push: opts.push });
     logEvent({ module: "pipeline", stage: "scheduler.tick", jobId: job.id, type: job.type, action: "completed" });
     last = { action: "completed", jobId: job.id };
   }

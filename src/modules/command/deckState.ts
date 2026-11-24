@@ -113,3 +113,15 @@ export function deckCounts(db: Db, now: string): {
   ).n;
   return { theaters, sourceUnhealthy, budgetPaused: budgetExceeded(db, now) };
 }
+
+/** 设置（FR-26）：免打扰窗口存 preferences（AD-13）。 */
+export function getPreference(db: Db, key: string): string | null {
+  const row = db.prepare("SELECT value FROM preferences WHERE key = ?").get(key) as { value: string } | undefined;
+  return row?.value ?? null;
+}
+
+export function setPreference(db: Db, key: string, value: string): void {
+  db.prepare(
+    "INSERT INTO preferences (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+  ).run(key, value);
+}

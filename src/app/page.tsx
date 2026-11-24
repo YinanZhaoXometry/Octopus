@@ -127,6 +127,29 @@ export default function CommandDeck() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // FR-25：推送订阅（VAPID 已配置时注册 SW；无 key 端点 503，静默跳过）
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/push/public-key");
+        if (!res.ok) return;
+        const { publicKey } = (await res.json()) as { publicKey: string };
+        const reg = await navigator.serviceWorker.register("/sw.js");
+        const existing = await reg.pushManager.getSubscription();
+        const sub =
+          existing ??
+          (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey }));
+        await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(sub.toJSON()),
+        });
+      } catch {
+        /* 订阅失败不阻塞指挥台 */
+      }
+    })();
+  }, []);
+
   // AD-15 轮询：counts 30s；顺带刷新当前战区卡片
   const refresh = useCallback(async () => {
     try {
@@ -310,6 +333,7 @@ export default function CommandDeck() {
               )}
             </a>
             <a href="/favorites" className="text-muted-foreground hover:text-foreground">灵感库</a>
+            <a href="/settings" className="text-muted-foreground hover:text-foreground">设置</a>
             <button className="text-muted-foreground hover:text-foreground" onClick={() => setShowCheat((v) => !v)} aria-label="快捷键速查">?</button>
           </div>
         </div>
@@ -388,7 +412,21 @@ export default function CommandDeck() {
             {sections.failed.map((c) => (
               <div key={c.id} className="text-muted-foreground flex items-center justify-between py-1 text-sm">
                 <span className="truncate">{c.title}</span>
-                <span className="text-xs">{rowOf(c.id)?.state === "failed" ? "已重试一次" : "待评估"}</span>
+                <span className="flex items-center gap-2 text-xs">
+                  {rowOf(c.id)?.state === "failed" ? "已重试一次" : "待评估"}
+                  <button
+                    className="underline"
+                    onClick={() => {
+                      void fetch("/api/re-evaluate", {
+                        method: "POST",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify({ itemId: c.id, roleId: activeId }),
+                      });
+                    }}
+                  >
+                    手动重评
+                  </button>
+                </span>
               </div>
             ))}
           </div>

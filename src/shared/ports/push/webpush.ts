@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import { sendNotification } from "web-push";
 import type { PushPort } from "../push";
 
 /**
@@ -13,7 +13,7 @@ export function createWebPush(): (PushPort & { publicKey: string }) | null {
   return {
     publicKey,
     async send(target: string, payload: { title: string; body: string; url: string }) {
-      await webpush.sendNotification(
+      await sendNotification(
         JSON.parse(target),
         JSON.stringify(payload),
         { vapidDetails: { subject: "mailto:octopus@local", publicKey, privateKey } },
