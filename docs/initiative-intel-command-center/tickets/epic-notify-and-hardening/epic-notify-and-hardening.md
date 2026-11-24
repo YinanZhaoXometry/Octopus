@@ -20,11 +20,11 @@ risk: low
 
 ## Done when
 
-- [ ] 首达推一次：同 (item,role) 只推一次（含免打扰记账语义）；推送点击深链 `?theater=&item=` 落战区并高亮 2s。
-- [ ] 免打扰窗口（preferences + LOCAL_TZ 折算）内零发送、零补推、角标照常。
-- [ ] retention.sweep：未收藏正文 90 天清理，评估/配置/收藏永久保留。
-- [ ] SM 取数端点/脚本（时长自报、战区活跃、新幕僚时长、微调次数、幕僚新增）——counter-metrics 不做优化目标。
-- [ ] 端到端冒烟：UJ-1→5 全旅程 + compose 重启恢复（租约回收验证）。
+- [x] 首达推一次：同 (item,role) 只推一次（含免打扰记账语义）；推送点击深链 `?theater=&item=` 落战区并高亮 2s。
+- [x] 免打扰窗口（preferences + LOCAL_TZ 折算）内零发送、零补推、角标照常。
+- [x] retention.sweep：未收藏正文 90 天清理，评估/配置/收藏永久保留。
+- [x] SM 取数端点/脚本（时长自报、战区活跃、新幕僚时长、微调次数、幕僚新增）——counter-metrics 不做优化目标。
+- [x] 端到端冒烟：UJ-1→5 全旅程 + compose 重启恢复（租约回收验证）。
 
 ## Boundaries
 

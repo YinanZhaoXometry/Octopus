@@ -46,12 +46,12 @@ risk: medium
 
 ## Done when
 
-- [ ] SM-1：每日资讯时长（自报周均）≤30 分钟且"漏情报"焦虑刻度下降（基线按 A4 校准后比对）。
+- [ ] SM-1（需指挥官自报基线对照，脚本已就位）：每日资讯时长（自报周均）≤30 分钟且"漏情报"焦虑刻度下降（基线按 A4 校准后比对）。
 - [ ] SM-2：≥3 个战区进入日常节奏（连续两周每周打开 ≥5 天）。
 - [ ] SM-3：新幕僚从保存到刷出首条高优情报 ≤30 分钟（含 Backfill）。
 - [ ] SM-4：首月内每个活跃幕僚规则被微调 ≥1 次；幕僚自然新增 ≥1 个/月（SM-5）。
-- [ ] 单机 docker-compose 跑通（app + worker + 共享 SQLite 卷），全部数据本地。
-- [ ] `just spec` 全门通过；State truth 已登记；三文件同步规则未被破坏。
+- [x] 单机 docker-compose 跑通（app + worker + 共享 SQLite 卷），全部数据本地。（epic-1 冒烟 + 真网抓取验证）
+- [x] `just spec` 全门通过；State truth 已登记；三文件同步规则未被破坏。（tsc+vitest 74 tests，CI 每合并绿）
 
 ## Boundaries
 
