@@ -216,3 +216,29 @@ export const llmReceipts = sqliteTable(
   },
   (t) => [uniqueIndex("llm_receipts_logic_key_uk").on(t.logicKey)],
 );
+
+/* ── 指挥台状态域（epic-4 后半）。表域写者：command（AD-2/AD-5）── */
+
+/** 已读/搁置按战区（幕僚）维度（AD-15）：snoozed=移出高优流不计角标；撤销=删行。 */
+export const readState = sqliteTable(
+  "read_state",
+  {
+    itemId: text("item_id").notNull(),
+    roleId: text("role_id").notNull(),
+    disposition: text("disposition").notNull(), // read | snoozed
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.roleId] })],
+);
+
+/** 灵感库（R2）：v1 单一收藏列表。 */
+export const favorites = sqliteTable("favorites", {
+  itemId: text("item_id").primaryKey(),
+  createdAt: text("created_at").notNull(),
+});
+
+/** 用户偏好（AD-5）：免打扰窗口（epic-5）、上次战区等 key-value。 */
+export const preferences = sqliteTable("preferences", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});
