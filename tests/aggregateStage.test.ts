@@ -109,3 +109,19 @@ describe("聚合 stage（AD-14 身份稳定 + AD-17 窗口 + AD-7 计量）", ()
     expect(usage.every((u) => u.caller === "aggregate" && u.model === "test-embed" && u.input_tokens === 5)).toBe(true);
   });
 });
+
+describe("embed 运行时失败降级（智谱 429 现场 2026-11-24：单条失败不得炸 job）", () => {
+  it("embed 抛错 → 该条降级 1:1（embedding null）、零记账、聚合照常完成", async () => {
+    insertRaw("https://a.example.com/x", FRESH_A);
+    insertRaw("https://b.example.com/y", FRESH_A);
+    const { runAggregation } = await import("../src/modules/pipeline/aggregateStage");
+    const embed = { model: "test-embed", async embed() { throw new Error("embedding HTTP 429"); } };
+    const r = await runAggregation(db, { embed, now: NOW }); // 不得抛——fetch.tick 曾因此整体失败
+    expect(r.created).toBe(2);
+    const rows = db.prepare("SELECT id, embedding FROM items").all() as Array<{ id: string; embedding: unknown }>;
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row.embedding).toBeNull();
+    expect(r.usageRows).toBe(0); // 失败零记账
+    expect(r.itemIds).toHaveLength(2); // fan-out 照常：降级条目照样可评估
+  });
+});

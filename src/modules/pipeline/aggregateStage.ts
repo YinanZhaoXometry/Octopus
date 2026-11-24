@@ -47,14 +47,20 @@ export async function runAggregation(
     let usage: { inputTokens: number; outputTokens: number } | null = null;
 
     if (deps.embed && vecOk && !archived) {
-      const r = await deps.embed.embed(`${entry.title ?? ""}\n${entry.body_text ?? ""}`.slice(0, 4000));
-      vector = r.vector;
-      usage = r.usage;
-      // AD-7 台账：append-only，仅 INSERT
-      db.prepare(
-        "INSERT INTO usage_log (id, caller, role_id, model, input_tokens, output_tokens, created_at) VALUES (?, 'aggregate', NULL, ?, ?, ?, ?)",
-      ).run(ulid(), (deps.embed as { model?: string }).model ?? "embedding-3", usage.inputTokens, usage.outputTokens, deps.now);
-      out.usageRows += 1;
+      // 降级语义扩展（2026-11-24 智谱 429 现场）：运行时失败（限流/超时/网络）同「embed 不可用」，
+      // 该条降级 1:1 无向量，不炸 job；fan-out 照常（评估质量不受归并影响）。
+      try {
+        const r = await deps.embed.embed(`${entry.title ?? ""}\n${entry.body_text ?? ""}`.slice(0, 4000));
+        vector = r.vector;
+        usage = r.usage;
+        // AD-7 台账：append-only，仅 INSERT
+        db.prepare(
+          "INSERT INTO usage_log (id, caller, role_id, model, input_tokens, output_tokens, created_at) VALUES (?, 'aggregate', NULL, ?, ?, ?, ?)",
+        ).run(ulid(), (deps.embed as { model?: string }).model ?? "embedding-3", usage.inputTokens, usage.outputTokens, deps.now);
+        out.usageRows += 1;
+      } catch (e) {
+        logEvent({ module: "pipeline", stage: "aggregate.embed", level: "warn", itemId: entry.id, event: "degraded-1to1", reason: String(e).slice(0, 200) });
+      }
     }
 
     // 相似度归并（活跃窗口内的非归档条目才可被并入）
