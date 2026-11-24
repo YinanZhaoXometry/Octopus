@@ -24,10 +24,10 @@ owner 花约半小时标注后，拿到有数据支撑的阈值策略（全局�
 
 ## Done when
 
-- [ ] `golden.ts sample`：分层抽样（≥3 全收+低分补足）、merge 不覆盖已有标注。
-- [ ] `golden.ts label`：CLI 键盘流（1/0/s/q）存 `data/golden/<roleId>.json`（gitignored）。
-- [ ] `golden.ts scan`：阈值 2~5 矩阵（P/R/F1）+ 双达标最小阈值建议（否则最大 F1）。
-- [ ] 纯函数测试全绿 + `just spec` 全绿；标注动作挂 owner（同 epic-3 先例）。
+- [x] `golden.ts sample`：分层抽样（≥3 全收+低分补足）、merge 不覆盖已有标注。
+- [x] `golden.ts label`：CLI 键盘流（1/0/s/q）存 `data/golden/<roleId>.json`（gitignored）。
+- [x] `golden.ts scan`：阈值 2~5 矩阵（P/R/F1）+ 双达标最小阈值建议（否则最大 F1）。
+- [x] 纯函数测试全绿 + `just spec` 全绿；标注动作挂 owner（同 epic-3 先例）。
 
 ## Boundaries
 

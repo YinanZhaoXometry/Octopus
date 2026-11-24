@@ -24,9 +24,9 @@ PRD §6.2 v2 项「中文生态信息源」闭合（spine Deferred 预留方案�
 
 ## Done when
 
-- [ ] `just up-cn` 起自托管 RSSHub（profile cn，宿主 1200）；默认 `just up` 行为不变。
-- [ ] `TRUSTED_FETCH_HOSTS` 精确信任名单：命中豁免私网判定，robots 照旧；未列私网 fail-closed（测试证明零请求）。
-- [ ] env ④闭环 + State truth 登记 + Gotchas 加源示例；`just spec` 全绿。
+- [x] `just up-cn` 起自托管 RSSHub（profile cn，宿主 1200）；默认 `just up` 行为不变。
+- [x] `TRUSTED_FETCH_HOSTS` 精确信任名单：命中豁免私网判定，robots 照旧；未列私网 fail-closed（测试证明零请求）。
+- [x] env ④闭环 + State truth 登记 + Gotchas 加源示例；`just spec` 全绿。
 
 ## Boundaries
 

@@ -24,9 +24,9 @@ risk: low
 
 ## Done when
 
-- [ ] 端口 embedMany 批量：适配器单请求多 input、429 批级退避；聚合按批（10）消费、批级降级 1:1。
-- [ ] `aggregate.reembed` 每日自产（⑤同步）+ `POST /api/re-embed` 手动端点；补算块失败跳过、幂等重跑。
-- [ ] usage 每成功批一行（caller=aggregate）；`just spec` 全绿。
+- [x] 端口 embedMany 批量：适配器单请求多 input、429 批级退避；聚合按批（10）消费、批级降级 1:1。
+- [x] `aggregate.reembed` 每日自产（⑤同步）+ `POST /api/re-embed` 手动端点；补算块失败跳过、幂等重跑。
+- [x] usage 每成功批一行（caller=aggregate）；`just spec` 全绿。
 
 ## Boundaries
 
