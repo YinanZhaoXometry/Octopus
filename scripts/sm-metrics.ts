@@ -3,9 +3,11 @@
  * 用法：pnpm exec tsx scripts/sm-metrics.ts
  */
 import { openDb, defaultDbPath } from "../src/shared/db/connection";
+import { runMigrations } from "../src/shared/db/migrate";
 import { envStr, localDate } from "../src/shared/platform/env";
 
 const db = openDb(defaultDbPath());
+runMigrations(db); // 空库自举（只读取数前的 schema 就位）
 const tz = envStr("LOCAL_TZ", "Asia/Shanghai");
 const now = new Date().toISOString();
 const today = localDate(now, tz);
