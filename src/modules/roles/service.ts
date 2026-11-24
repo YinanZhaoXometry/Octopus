@@ -1,6 +1,12 @@
 import { ulid } from "ulidx";
+import { createHash } from "node:crypto";
 import type { Db } from "../../shared/db/connection";
-import { compilePrompt, promptVersion, type RoleFields } from "./compile";
+import { compilePrompt, type RoleFields } from "./compile";
+
+/** AD-9 内容哈希版本：sha256(prompt) 前 10 位。服务端专用（compile 保持纯文本，客户端可 import）。 */
+export function promptVersion(prompt: string): string {
+  return createHash("sha256").update(prompt).digest("hex").slice(0, 10);
+}
 
 /**
  * roles 表唯一写者（AD-5）。热键（R1）：保存时自动分配最小空闲 1~9；

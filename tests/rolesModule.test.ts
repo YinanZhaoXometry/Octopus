@@ -32,7 +32,8 @@ const baseDraft = {
 };
 
 describe("编译器（AD-9 单点 + 内容哈希版本）", async () => {
-  const { compilePrompt, promptVersion } = await import("../src/modules/roles/compile");
+  const { compilePrompt } = await import("../src/modules/roles/compile");
+    const { promptVersion } = await import("../src/modules/roles/service");
 
   it("同字段同 Prompt 同版本；任一字段变化 → 哈希变化", () => {
     const p1 = compilePrompt(baseDraft);
