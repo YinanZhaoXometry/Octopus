@@ -4,7 +4,7 @@ title: "指挥台：晨间巡查成立"
 parent: initiative-intel-command-center
 covers: ["R1", "R2"]
 after: ["epic-roles-and-evaluation"]
-refined: false
+refined: true
 risk: medium
 ---
 
