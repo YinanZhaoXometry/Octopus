@@ -24,10 +24,10 @@ Phase 1 收官后的微调轮，三项互不依赖的收尾：
 
 ## Done when
 
-- [ ] AD-18② 表域写者断言进 CI：五断言全齿（fixture 违规负例红 + 存量全仓正例绿）。
-- [ ] 短正文条目（<500 字）经既有 FetcherPort 全文抓取，readability 提取覆盖 `body_text`；失败/robots 降级不计健康度；全文 RSS 源零重复抓。
-- [ ] `platform.backup` 每日自产、7 份轮换 + `just backup`；恢复方法进 AGENTS.md Gotchas。
-- [ ] 真网冒烟一轮 + `just spec` 全绿。
+- [x] AD-18② 表域写者断言进 CI：五断言全齿（fixture 违规负例红 + 存量全仓正例绿）。
+- [x] 短正文条目（<500 字）经既有 FetcherPort 全文抓取，readability 提取覆盖 `body_text`；失败/robots 降级不计健康度；全文 RSS 源零重复抓。
+- [x] `platform.backup` 每日自产、7 份轮换 + `just backup`；恢复方法进 AGENTS.md Gotchas。
+- [x] 真网冒烟一轮 + `just spec` 全绿。（HN 一轮 30 条→17 全文、twitter robots 拦截野外验证；89 tests）
 
 ## Boundaries
 
@@ -39,4 +39,4 @@ Phase 1 收官后的微调轮，三项互不依赖的收尾：
 
 - scope 由代理按推荐项代选（owner 未答复选择提示）：①②③ 入选，④ 停留记忆迁移落选；owner 可随时推翻。
 - refine 走 nz 工程链（2026-11-24）：grill Round 1 四问 owner 全按推荐落定——断言②归属表硬编码测试内 + 完整语义（append-only/jobs 双写者）；全文抓取 500 字阈值触发、FetcherPort 零扩展复用（robots/SSRF/UA/20s 全既有）；覆盖 body_text 不加列；备份=worker 每日 `platform.backup`（db.backup API）7 份轮换 + just backup。零新缝零新 env 零新术语。
-- spec — `../../../../.scratch/phase-1-v1/epic-6-v1-polish/spec.md`
+- spec — `../../../../.scratch/phase-1-v1/epic-6-v1-polish/spec.md`（**refine 产物 2026-11-24**：三票 57a77a5/763bd8a/71a9c51 全 ✅，89 tests，main ff 合并）
