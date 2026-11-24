@@ -32,4 +32,6 @@ created: 2026-11-24
 | 04 | worker 宿主：cron 心跳循环 | 03 | worker 入口每分钟 tick、领取完成心跳 job、结构化日志 | ✅ |
 | 05 | app 心跳端点 + 空壳页真健康 | 04 | 三方健康端点（活性从 jobs 推导，不加表） | ✅ |
 | 06 | compose 双服务 + 冒烟 | 05 | `just up` 一条命令全起、人工冒烟清单过 | ✅ |
-| 07 | 收尾：GitHub 私有仓 + CI 生效 + State truth | 06 | push、Actions 首跑绿、AGENTS 登记、壳 Done-when 全勾 | ⬜ |
+| 07 | 收尾：GitHub 私有仓 + CI 生效 + State truth | 06 | push、Actions 首跑绿、AGENTS 登记、壳 Done-when 全勾 | ✅ |
+
+**epic-1 收口（2026-11-24）**：全部 7 票 ✅。GitHub 私有仓 `YinanZhaoXometry/octopus` 已建，main 已 push，CI 首跑 **success**（run 45352024493）。壳 Done-when 五条核验勾选；State truth 登记 `DATABASE_PATH`；memlog 收尾行在案。Phase 分支 `phase/1-v1` 与 worktree `../octopus-phase-1` 按合并即删纪律移除。**Wave 1 开闸**：epic-2 摄取 / epic-3 前半 roles / epic-4 前半 UI 骨架，三泳道各一会话一 worktree，分支直接自 main 拉 `phase/1-v1/epic-<M>-<slug>`，合并各自直接回 main；泳道不改共享 schema/ports，需要即停下开 decision。
