@@ -20,11 +20,11 @@ risk: medium
 
 ## Done when
 
-- [ ] `docker compose up` 起 app+worker 双服务，心跳端点与 worker 日志可见。
-- [ ] jobs 表机制可用：原子领取（UPDATE…RETURNING）、租约 10min 回收、dedupe_key 幂等、闭合类型枚举。
-- [ ] 架构测试五断言绿：模块边界 / AD-5 表域写者 / URL 归一化单点 / env 双向闭环 / jobs.type 枚举。
-- [ ] `just setup/dev/up/spec` 接线，CI（.github/workflows）与 AGENTS.md 同步更新（三文件同步规则）。
-- [ ] State truth 登记进 AGENTS.md（env 清单见 spine Conventions）。
+- [x] `docker compose up` 起 app+worker 双服务，心跳端点与 worker 日志可见。（2026-11-24 人工冒烟：heartbeat 三方绿、worker boot+分钟边界 tick）
+- [x] jobs 表机制可用：原子领取（UPDATE…RETURNING）、租约 10min 回收、dedupe_key 幂等、闭合类型枚举。（缝 A 五行为测试）
+- [x] 架构测试五断言绿：模块边界 / AD-5 表域写者 / URL 归一化单点 / env 双向闭环 / jobs.type 枚举。（①③④⑤落地；②随代码增长收紧——当前无业务表写者，扫描空转通过）
+- [x] `just setup/dev/up/spec` 接线，CI（.github/workflows）与 AGENTS.md 同步更新（三文件同步规则）。（CI 生效于票 07 push）
+- [x] State truth 登记进 AGENTS.md（env 清单见 spine Conventions）。
 
 ## Boundaries
 

@@ -105,12 +105,17 @@ Stack/Conventions 节。每栈的 per-stack AGENTS.md 在首个代码 epic 落�
   不手改已 final 的 spine/PRD——更新走各 skill 的 Update 模式并留 memlog 行。
 
 ## State truth
-None yet (2026-11-23): no storage keys, no env vars. The full future env
-list is pre-declared in the spine's Conventions 节 (DATABASE_PATH /
-LLM_BASE_URL/KEY/MODEL / EMBEDDING_* / LLM_DAILY_TOKEN_BUDGET / LOCAL_TZ /
-VAPID_* / ADMIN_TOKEN / FETCH_INTERVAL_MIN) — the first PR that lands code
-registers here whichever keys it actually reads (name, owner file,
-semantics). Boolean env parse: only the exact string `true` counts as on.
+First registration 2026-11-24 (epic-1). 未来清单仍以 spine Conventions 节
+预声明为准（LLM_BASE_URL/KEY/MODEL / EMBEDDING_* / LLM_DAILY_TOKEN_BUDGET /
+LOCAL_TZ / VAPID_* / ADMIN_TOKEN / FETCH_INTERVAL_MIN——各自 epic 落地时登记）。
+Boolean env parse: only the exact string `true` counts as on.
+
+| Key | Owner file | Semantics |
+| --- | --- | --- |
+| `DATABASE_PATH` | `src/shared/db/connection.ts`（defaultDbPath） | SQLite 库文件路径；app 与 worker 必须指向同一文件（compose 卷 `/data/octopus.db`）。缺省 `./data/octopus.db`（gitignored）。 |
+
+Remote: `github.com/YinanZhaoXometry/octopus`（private），2026-11-24 登记
+（epic-1 票 07）——push main，CI 随 push/PR 触发。
 
 ## Gotchas
 New entries land here, dated: **<symptom>** (<date>): <root cause>. <imperative rule.>

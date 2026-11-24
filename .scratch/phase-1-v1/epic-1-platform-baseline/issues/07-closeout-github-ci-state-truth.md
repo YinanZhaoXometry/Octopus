@@ -4,11 +4,11 @@
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** done 2026-11-24
 
-- [ ] `gh` 建私有仓 `octopus`；main 与 workflow push
-- [ ] GitHub Actions 首跑绿（与 `just spec` 同序列）
-- [ ] AGENTS.md：State truth 登记 `DATABASE_PATH`（名、owner 文件、语义）；远端地址登记
-- [ ] 壳 Done-when 五条逐项核验并勾选（board 票据）
-- [ ] 本 epic 切片表全 ✅；initiative memlog 收尾行
-- [ ] Wave 1 交接注记：三泳道分支约定（`phase/1-v1` 上的泳道 worktree 命名与合并回 Phase 分支的路径）
+- [x] `gh` 建私有仓 `octopus`；main 与 workflow push
+- [x] GitHub Actions 首跑绿（与 `just spec` 同序列：tsc --noEmit + vitest）
+- [x] AGENTS.md：State truth 登记 `DATABASE_PATH`（名、owner 文件、语义）；远端地址登记
+- [x] 壳 Done-when 五条逐项核验并勾选（board 票据）
+- [x] 本 epic 切片表全 ✅；initiative memlog 收尾行
+- [x] Wave 1 交接注记：泳道 worktree 分支直接自 main 拉 `phase/1-v1/epic-<M>-<slug>`（epic-1 已并入 main，Phase 分支按合并即删纪律不复存）；泳道合并各自直接回 main；不改共享 schema/ports，需要即停下开 decision
