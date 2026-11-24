@@ -4,7 +4,7 @@ title: "Phase2/E1：批量 embed + 存量补算"
 parent: initiative-intel-command-center
 covers: ["R6"]
 after: ["epic-v1-polish"]
-refined: false
+refined: true
 risk: low
 ---
 
@@ -24,7 +24,9 @@ risk: low
 
 ## Done when
 
-- [ ] （refine 时落档）
+- [ ] 端口 embedMany 批量：适配器单请求多 input、429 批级退避；聚合按批（10）消费、批级降级 1:1。
+- [ ] `aggregate.reembed` 每日自产（⑤同步）+ `POST /api/re-embed` 手动端点；补算块失败跳过、幂等重跑。
+- [ ] usage 每成功批一行（caller=aggregate）；`just spec` 全绿。
 
 ## Boundaries
 
@@ -35,4 +37,5 @@ risk: low
 ## Notes
 
 - owner 授权自主推进（2026-11-25「不用等回复直到完成 phase2」），全决策按推荐、memlog 留痕可推翻。
-- requirements 于 refine 时落档。
+- refine 走 nz 工程链（2026-11-25，自主模式）：EmbeddingPort 改 embedMany 单方法（删 embed，唯一调用方聚合）；聚合 10 条分块、批级降级；reembed 每日自产+手动端点（dedupe 分钟级独立键，模式同手动重评）；零新 env。
+- spec — `../../../../.scratch/phase-2-v2/epic-1-embed-batch-backfill/spec.md`
