@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -55,6 +56,15 @@ const emptyDraft: Draft = {
 };
 
 export default function RolesPage() {
+  // useSearchParams 需 Suspense 边界（Next 静态预渲染约束）
+  return (
+    <Suspense fallback={<main className="mx-auto max-w-4xl p-6" aria-busy="true"><div className="h-8 animate-pulse rounded bg-muted" /></main>}>
+      <RolesInner />
+    </Suspense>
+  );
+}
+
+function RolesInner() {
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [creating, setCreating] = useState(false);
   const [whitebox, setWhitebox] = useState<Draft | null>(null);
@@ -72,6 +82,28 @@ export default function RolesPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // FR-7 降噪直通（指挥台 `n` 深链）：打开白盒并聚焦降噪红线，≤2 次交互
+  const params = useSearchParams();
+  useEffect(() => {
+    const editId = params.get("edit");
+    if (!editId) return;
+    const focusNoise = params.get("focus") === "noise";
+    const tryOpen = (tries: number) => {
+      const row = roles.find((r) => r.id === editId);
+      if (row) {
+        editRole(row);
+        if (focusNoise) {
+          setTimeout(() => (document.querySelector('[data-field="noise"]') as HTMLElement | null)?.focus(), 80);
+        }
+        window.history.replaceState({}, "", window.location.pathname);
+      } else if (tries > 0) {
+        setTimeout(() => tryOpen(tries - 1), 200);
+      }
+    };
+    tryOpen(10);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roles, params]);
 
   async function generateDraft() {
     setGenerating(true);
@@ -313,6 +345,7 @@ export default function RolesPage() {
               <div className="space-y-1">
                 <Label>降噪红线（过滤规则）</Label>
                 <textarea
+                  data-field="noise"
                   className="h-16 w-full rounded-md border bg-transparent p-2 text-sm"
                   value={whitebox?.noise_rules ?? ""}
                   onChange={(e) => setWhitebox((w) => (w ? { ...w, noise_rules: e.target.value } : w))}
