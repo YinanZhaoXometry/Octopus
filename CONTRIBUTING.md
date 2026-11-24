@@ -152,22 +152,17 @@ architecture boundaries allow. Develop every Phase and every bugfix in a
 standalone `git worktree`, then remove the worktree and branch after merging
 to `main`.
 
-## 4. Current state (2026-11-24)
+## 4. Current state (2026-11-24, Phase 1 收官)
 
-- Planning is complete: brief, PRD, architecture spine, UX spines are final;
-  five epic shells exist with `refined: false`.
-- **No application code.** No `package.json`, no lockfile, no `src/`.
-- **No orchestrator.** `justfile` and the CI workflow are absent; epic-1
-  (`epic-platform-baseline`) wires `just setup/dev/up/spec`, the CI mirror,
-  and AGENTS.md Commands together. Until then there is no automated gate;
-  review is against the conventions.
-- **No git remote.** There are no PRs: a merge into `main` is a local merge.
-- The package manager is not yet fixed in a final document; epic-1 records
-  the choice in AGENTS.md.
-- `prototype/octopus-prototype.html` is a validated throwaway and stays out of
-  anything shipped.
-- `.scratch/migrate-docs.sh` is a one-off 2026-11-23 migration script that has
-  already run.
+- **Phase 1 五 epic 全部落地**（平台基线/摄取/幕僚+评估/指挥台/推送加固）：
+  74 tests + tsc 全门绿，CI（github.com/YinanZhaoXometry/octopus，私有）每次合并 success。
+- 泳道纪律已实践三波（Wave 0 串行、Wave 1 三泳道、Wave 2/3 单会话串行执行）——
+  worktree/分支按「合并即删」清理，历史见 memlog。
+- **待指挥官的三件事**：配 `LLM_API_KEY`/`EMBEDDING_API_KEY`/`VAPID_*`（均有兜底路径）；
+  键盘浏览器人工核验一次；金标校准（每战线 30~50 条跑 `scripts/golden-scan.ts`，工具已就位）。
+- SM-1/SM-4 是自报项（`scripts/sm-metrics.ts` 取数）；SM-1 基线待 A4 自测校准。
+- 环境坑全部记录在 AGENTS.md Gotchas（python3.14 / nvm 懒加载 / tickets.py next 空组）。
+- git 协作：单人仓库无 PR——泳道分支 ff 合并回 main，push 即 CI。
 
 ## 5. Code boundaries
 

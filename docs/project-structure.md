@@ -10,8 +10,8 @@ octopus/
 ├── AGENTS.md                 exists  Hard constraints, commands, conventions, gotchas
 ├── CONTRIBUTING.md           exists  Reading order, env setup, workflow
 ├── README.md                 exists  Intro + pointers only
-├── prototype/                exists  THROWAWAY interactive prototype (octopus-prototype.html)
-│                                     Owns: nothing. Never imported or shipped.
+├── prototype/                gone    THROWAWAY prototype moved to branch `throwaway` (2026-11-24,
+│                                     validated pre-build; recover: git checkout throwaway -- prototype/)
 ├── docs/                     exists  Planning chain + reference + skill config
 │   ├── project-structure.md  exists  This map
 │   ├── agents/               exists  Per-repo config the engineering skills read
@@ -31,7 +31,6 @@ octopus/
 │           ├── tickets.toml            Epic truth: one [[epic]] each, table order = build order
 │           └── epic-<slug>/            Epic shell (refined: false until refined)
 ├── .scratch/                 exists  Local specs, epics, issues (committed, never ignored)
-│   ├── migrate-docs.sh       exists  One-off 2026-11-23 docs-home migration; already run, stale
 │   └── phase-<N>-<slug>/     exists  One folder per Phase (current: phase-1-v1)
 │       └── epic-<M>-<slug>/
 │           ├── spec.md               Complete user stories + technical spec

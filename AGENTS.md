@@ -4,8 +4,8 @@
 `octopus` — 个人情报指挥中心 (Intel Command Center)，2026-11-23 定名
 （前身占位名 `app`；文件夹与仓库名同步改为 octopus）。
 Intended product: TypeScript web app (Next.js 16 App Router 前后端一体)。
-Application code: epic-1 平台基线在建（骨架已落，Phase 分支 `phase/1-v1`）；
-完整 BMAD 规划链在 `docs/`（简报 → PRD → 架构 spine → UX 双 spine →
+Application code: **Phase 1 五 epic 已收官**（2026-11-24，main；摄取/幕僚+评估/
+指挥台/推送加固全链，74 tests）。完整 BMAD 规划链在 `docs/`（简报 → PRD → 架构 spine → UX 双 spine →
 epic 切片）。Repo shape: single repo (no monorepo split). Repo location:
 /Users/zhaoyinan/Projects/Personal/octopus.
 
