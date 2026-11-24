@@ -3,10 +3,10 @@
 ## What this is
 `octopus` — 个人情报指挥中心 (Intel Command Center)，2026-11-23 定名
 （前身占位名 `app`；文件夹与仓库名同步改为 octopus）。
-Intended product: TypeScript web app (Next.js 16 App Router 前后端一体)。No
-application code exists yet — the repo currently holds the complete BMAD
-planning chain under `docs/` (简报 → PRD → 架构 spine → UX 双 spine →
-epic 切片). Repo shape: single repo (no monorepo split). Repo location:
+Intended product: TypeScript web app (Next.js 16 App Router 前后端一体)。
+Application code: epic-1 平台基线在建（骨架已落，Phase 分支 `phase/1-v1`）；
+完整 BMAD 规划链在 `docs/`（简报 → PRD → 架构 spine → UX 双 spine →
+epic 切片）。Repo shape: single repo (no monorepo split). Repo location:
 /Users/zhaoyinan/Projects/Personal/octopus.
 
 ## Repo layout
@@ -36,10 +36,15 @@ same commit that adds or moves a directory.
     _bmad/                       ← BMAD 工具脚本（memlog/tickets/配置；工具链，非文档）
 
 ## Commands
-No app orchestrator yet (2026-11-24). `just setup/dev/up/spec` and the CI
-mirror are wired by epic-1 (`epic-platform-baseline` owns `justfile`,
-`.github/workflows/`, and this section); when they land, the three change
-together in one commit. No automated gate exists until then.
+Orchestrator is `just`. 三文件同步：justfile / `.github/workflows/ci.yml` /
+本节——改其一，三者同 commit。工具链已钉死（epic-1 spec，2026-11-24）：
+pnpm@10.9.0（packageManager 字段）、Node 22（`.nvmrc` = 22.21.1）、Docker
+node:22-slim。
+
+    just setup   # pnpm frozen install（lockfile 漂移即失败）
+    just dev     # Next dev（指挥台）
+    just spec    # ALL gates（vitest：架构测试 + 行为测试），非零即败
+    just up      # docker compose app+worker —— epic-1 票 06 接线
 
     python3.14 _bmad/method/scripts/tickets.py status   # epic board: order, after, refined, gated_by
     python3.14 _bmad/method/scripts/tickets.py next     # frontier inside epics

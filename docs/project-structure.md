@@ -32,42 +32,44 @@ octopus/
 │           └── epic-<slug>/            Epic shell (refined: false until refined)
 ├── .scratch/                 exists  Local specs, epics, issues (committed, never ignored)
 │   ├── migrate-docs.sh       exists  One-off 2026-11-23 docs-home migration; already run, stale
-│   └── phase-<N>-<slug>/     planned Created when a Phase's first epic is planned
+│   └── phase-<N>-<slug>/     exists  One folder per Phase (current: phase-1-v1)
 │       └── epic-<M>-<slug>/
 │           ├── spec.md               Complete user stories + technical spec
 │           ├── epic.md               Slice table, parallel groups, status overview
 │           └── issues/NN-<slug>.md   One vertical slice per file, Status: line inline
+├── src/                      exists  Application code (epic-1 in flight)
+│   ├── app/                  exists  Next.js App Router entry (layout + command deck shell)
+│   ├── modules/              exists  Business modules; names singular lowercase (spine Structural Seed)
+│   │   ├── command/          exists  指挥台: 战区/角标/卡片/已读/搁置/收藏/偏好. Reads a lot, writes
+│   │   │                             jobs(INSERT), read_state, favorites, preferences only (AD-2, AD-5, AD-15)
+│   │   ├── roles/            exists  幕僚域: roles config, 参谋长 generation, 白盒 validation, hotkeys.
+│   │   │                             Sole writer of roles (AD-5, AD-9)
+│   │   ├── pipeline/         exists  Seven idempotent stages + scheduling + job claiming. Worker host
+│   │   │                             only; sole writer of the pipeline tables (AD-1, AD-5, AD-11)
+│   │   └── sources/          exists  信息源: subscription CRUD. Sole writer of sources (AD-5)
+│   └── shared/
+│       ├── db/               exists  Schema, migrations, connection, PRAGMA. The only DB access surface;
+│       │                             URL normalization lives here and nowhere else (AD-6, AD-12)
+│       ├── ports/            exists  LLM / embedding / fetcher / push interfaces + adapters. The only
+│       │                             route to the outside world; usage metering + receipts (AD-3, AD-7, AD-8)
+│       └── platform/         exists  usage metering, SSRF guard, logging, env
+├── tests/                    exists  Gates. architecture.test.ts = AD-18 five assertions
+│                                      (+ behavior tests at seam A: temp DB + real code)
+├── justfile                  exists  setup / dev / spec (up arrives with epic-1 ticket 06)
+├── vitest.config.ts          exists  Test runner config
 └── _bmad/                    exists  BMAD toolchain (scripts + config). Tooling, not docs
     ├── config.toml                   Committed. core.output_folder → {project-root}/docs
     ├── custom/config.user.toml       Gitignored (per-machine)
     └── render/                       Gitignored (machine-specific skill snapshots)
 ```
 
-Planned application layout (spine "Design Paradigm" + "Structural Seed"; lands
-with the first code epics). Module names are singular and lowercase.
+Planned (named owner epic; flip to exists in the same commit that lands it):
 
 ```text
-src/
-  modules/
-    command/      planned  指挥台: 战区/角标/卡片/已读/搁置/收藏/偏好. Reads a lot, writes
-                           jobs(INSERT), read_state, favorites, preferences only (AD-2, AD-5, AD-15)
-    roles/        planned  幕僚域: roles config, 参谋长 generation, 白盒 validation, hotkeys.
-                           Sole writer of roles (AD-5, AD-9)
-    pipeline/     planned  Seven idempotent stages + scheduling + job claiming. Worker host
-                           only; sole writer of the pipeline tables (AD-1, AD-5, AD-11)
-    sources/      planned  信息源: subscription CRUD. Sole writer of sources (AD-5)
-  shared/
-    db/           planned  Schema, migrations, connection, PRAGMA. The only DB access surface;
-                           URL normalization lives here and nowhere else (AD-6, AD-12)
-    ports/        planned  LLM / embedding / fetcher / push interfaces + adapters. The only
-                           route to the outside world; usage metering + receipts (AD-3, AD-7, AD-8)
-    platform/     planned  usage metering, SSRF guard, logging, env
-worker.ts          planned  Worker service entry (node-cron + job loop)
-tests/architecture.test.ts   planned  Five assertions (AD-18); first automated gate (epic-1)
-docker-compose.yml planned  app + worker services sharing the SQLite volume
-justfile           planned  setup / dev / up / spec (wired by epic-1)
-.github/workflows/ planned  CI mirror of `just spec` (wired by epic-1)
-.env.example       planned  Env template; two-way closed with code reads (AD-18 ④)
+worker.ts          planned  Worker service entry (node-cron + job loop) — epic-1 ticket 04
+docker-compose.yml planned  app + worker services sharing the SQLite volume — epic-1 ticket 06
+.github/workflows/ planned  CI mirror of `just spec` — epic-1 ticket 06 (file lands with the branch merge)
+.env.example       planned  Env template; two-way closed with code reads (AD-18 ④) — epic-1 ticket 02
 ```
 
 Ignored but load-bearing: `.env` and `.env.*` (secrets; only `.env.example` is

@@ -1,0 +1,61 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { join } from "node:path";
+
+// 架构测试（AD-18）——断言消息写"违反哪条 AD、防什么事故"（缝 B：静态源码扫描）。
+const ROOT = join(import.meta.dirname, "..");
+const src = (...p: string[]) => join(ROOT, "src", ...p);
+const rel = (f: string) => f.slice(ROOT.length + 1);
+
+const WEB_MODULES = ["command", "roles", "sources"] as const;
+
+function walk(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) return walk(p);
+    return /\.(ts|tsx)$/.test(e.name) ? [p] : [];
+  });
+}
+
+describe("skeleton（spine Structural Seed）", () => {
+  it("四模块 + shared 三件在位", () => {
+    for (const d of [...WEB_MODULES, "pipeline"]) {
+      expect(existsSync(src("modules", d)), `src/modules/${d} 缺失 — spine Structural Seed 要求四模块骨架`).toBe(true);
+    }
+    for (const d of ["db", "ports", "platform"]) {
+      expect(existsSync(src("shared", d)), `src/shared/${d} 缺失 — spine Structural Seed 要求 shared 三件`).toBe(true);
+    }
+  });
+});
+
+describe("AD-18① 模块边界", () => {
+  it("Web 三模块不 import pipeline 内部", () => {
+    for (const m of WEB_MODULES) {
+      for (const f of walk(src("modules", m))) {
+        const text = readFileSync(f, "utf8");
+        const hit = text.match(/from\s+["'][^"']*modules\/pipeline/);
+        expect(
+          hit,
+          `AD-18①/AD-2：${rel(f)} import 了 pipeline 内部 — Web 只投递 job、不触碰流水线（防绕过幂等锁与预算计量，形成第二条状态变更路径）`,
+        ).toBeNull();
+      }
+    }
+  });
+});
+
+describe("AD-18③ URL 归一化单点", () => {
+  it("URL 归一化逻辑只出现在 shared/db", () => {
+    // AD-6：规范化规则（去跟踪参、小写 host、去尾斜杠）只实现于 shared/db 一处。
+    // 防的事故：两个 builder 各用一套规范化规则，去重各自为政。
+    const pattern = /(normalizeUrl|urlHash|url_hash|canonicaliz\w*Url|normalize\w*Url)/i;
+    for (const f of walk(src())) {
+      if (f.includes(join("shared", "db"))) continue;
+      const hit = readFileSync(f, "utf8").match(pattern);
+      expect(
+        hit,
+        `AD-6/AD-18③：URL 归一化出现在 shared/db 之外（${rel(f)}）— 去重规则必须单点，先挪进 shared/db 再写`,
+      ).toBeNull();
+    }
+  });
+});
