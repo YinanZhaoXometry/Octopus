@@ -170,3 +170,49 @@ export const roles = sqliteTable(
       .where(sql`is_active = 1 AND hotkey IS NOT NULL`),
   ],
 );
+
+/* ── 评估域（epic-3 后半）。表域写者：evaluations→pipeline（AD-4/AD-5）── */
+
+/**
+ * 评估（AD-4）：(item, role) 唯一、upsert 最新有效；state 记 scored/filtered/failed
+ * ——粗筛命中取显式 filtered（FR-23），失败不进角标（FR-22）；origin 供 AD-13 只认 realtime。
+ */
+export const evaluations = sqliteTable(
+  "evaluations",
+  {
+    itemId: text("item_id").notNull(),
+    roleId: text("role_id").notNull(),
+    state: text("state").notNull(),
+    score: integer("score"),
+    actionNote: text("action_note"),
+    origin: text("origin").notNull(),
+    promptVersion: text("prompt_version").notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.roleId] })],
+);
+
+/**
+ * 回执层（AD-7，AIHOT 改形）：logic_key = caller:role_id:prompt_version:sha256(system+user)[:attemptTag]。
+ * 先占位 pending 再发送；completed 同键复用零成本；超时/崩溃遗留 pending 超 30 分钟视同 unknown——
+ * 不自动重发（人工重评才重发并覆盖，最坏多付一次）；供应商明确拒收 → failed 可重试。
+ */
+export const llmReceipts = sqliteTable(
+  "llm_receipts",
+  {
+    id: text("id").primaryKey(),
+    logicKey: text("logic_key").notNull(),
+    caller: text("caller").notNull(),
+    roleId: text("role_id"),
+    promptVersion: text("prompt_version"),
+    status: text("status").notNull(),
+    model: text("model").notNull(),
+    responseText: text("response_text"),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    createdAt: text("created_at").notNull(),
+    completedAt: text("completed_at"),
+  },
+  (t) => [uniqueIndex("llm_receipts_logic_key_uk").on(t.logicKey)],
+);
