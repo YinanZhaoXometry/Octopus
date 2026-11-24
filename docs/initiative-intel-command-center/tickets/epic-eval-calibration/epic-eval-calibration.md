@@ -4,7 +4,7 @@ title: "Phase2/E3：评估校准工具包"
 parent: initiative-intel-command-center
 covers: ["R7"]
 after: ["epic-cn-sources-rsshub"]
-refined: false
+refined: true
 risk: low
 ---
 
@@ -24,7 +24,10 @@ owner 花约半小时标注后，拿到有数据支撑的阈值策略（全局�
 
 ## Done when
 
-- [ ] （refine 时落档）
+- [ ] `golden.ts sample`：分层抽样（≥3 全收+低分补足）、merge 不覆盖已有标注。
+- [ ] `golden.ts label`：CLI 键盘流（1/0/s/q）存 `data/golden/<roleId>.json`（gitignored）。
+- [ ] `golden.ts scan`：阈值 2~5 矩阵（P/R/F1）+ 双达标最小阈值建议（否则最大 F1）。
+- [ ] 纯函数测试全绿 + `just spec` 全绿；标注动作挂 owner（同 epic-3 先例）。
 
 ## Boundaries
 
@@ -35,4 +38,5 @@ owner 花约半小时标注后，拿到有数据支撑的阈值策略（全局�
 ## Notes
 
 - owner 授权自主推进；标注动作本身挂 owner（约 30 分钟），工具就位即 epic 代码面收官。
-- requirements 于 refine 时落档。
+- refine 走 nz 工程链（2026-11-25，自主模式）：零 LLM 调用（对照已录分数，与 golden-scan.ts 的重评型扫描分工）；纯函数抽 golden-lib.ts 供 vitest；golden 文件落 data/golden/（gitignored 本地主权）。
+- spec — `../../../../.scratch/phase-2-v2/epic-3-eval-calibration/spec.md`
