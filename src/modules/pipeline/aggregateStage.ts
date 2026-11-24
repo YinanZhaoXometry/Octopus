@@ -13,6 +13,7 @@ import { logEvent } from "../../shared/platform/log";
  * 计量（AD-7）：每次真实 embedding 调用插一行 usage_log（caller=aggregate）。
  */
 
+export const EMBED_BATCH_SIZE = 10; // 批量嵌入：一次 API 多条 input（epic-7 票 01，请求数 /N）
 const SIMILARITY_MAX_DISTANCE = 0.1; // cosine distance；阈值调参属 Deferred
 
 export interface AggregateResult {
@@ -41,27 +42,33 @@ export async function runAggregation(
 
   const out: AggregateResult = { merged: 0, created: 0, usageRows: 0, itemIds: [] };
 
-  for (const entry of pending) {
-    const archived = entry.archived_on_arrival === 1;
-    let vector: number[] | null = null;
-    let usage: { inputTokens: number; outputTokens: number } | null = null;
-
-    if (deps.embed && vecOk && !archived) {
-      // 降级语义扩展（2026-11-24 智谱 429 现场）：运行时失败（限流/超时/网络）同「embed 不可用」，
-      // 该条降级 1:1 无向量，不炸 job；fan-out 照常（评估质量不受归并影响）。
+  // 批量嵌入（epic-7 票 01）：非归档条目按 EMBED_BATCH_SIZE 分块，一次 API 多条 input（请求数 /N）。
+  // 降级语义（2026-11-24 智谱 429 现场，扩展为批级）：批失败 → 该批全 1:1 无向量、零记账，不炸 job。
+  const vectorByEntry = new Map<string, number[]>();
+  if (deps.embed && vecOk) {
+    const embeddable = pending.filter((e) => e.archived_on_arrival === 0);
+    for (let i = 0; i < embeddable.length; i += EMBED_BATCH_SIZE) {
+      const batch = embeddable.slice(i, i + EMBED_BATCH_SIZE);
       try {
-        const r = await deps.embed.embed(`${entry.title ?? ""}\n${entry.body_text ?? ""}`.slice(0, 4000));
-        vector = r.vector;
-        usage = r.usage;
-        // AD-7 台账：append-only，仅 INSERT
+        const r = await deps.embed.embedMany(batch.map((e) => `${e.title ?? ""}\n${e.body_text ?? ""}`.slice(0, 4000)));
+        batch.forEach((e, idx) => vectorByEntry.set(e.id, r.vectors[idx]));
+        // AD-7 台账：append-only，仅 INSERT（每成功批一行，inputTokens=批合计）
         db.prepare(
           "INSERT INTO usage_log (id, caller, role_id, model, input_tokens, output_tokens, created_at) VALUES (?, 'aggregate', NULL, ?, ?, ?, ?)",
-        ).run(ulid(), (deps.embed as { model?: string }).model ?? "embedding-3", usage.inputTokens, usage.outputTokens, deps.now);
+        ).run(ulid(), (deps.embed as { model?: string }).model ?? "embedding-3", r.usage.inputTokens, r.usage.outputTokens, deps.now);
         out.usageRows += 1;
       } catch (e) {
-        logEvent({ module: "pipeline", stage: "aggregate.embed", level: "warn", itemId: entry.id, event: "degraded-1to1", reason: String(e).slice(0, 200) });
+        logEvent({
+          module: "pipeline", stage: "aggregate.embed", level: "warn",
+          event: "batch-degraded-1to1", size: batch.length, reason: String(e).slice(0, 200),
+        });
       }
     }
+  }
+
+  for (const entry of pending) {
+    const archived = entry.archived_on_arrival === 1;
+    const vector = vectorByEntry.get(entry.id) ?? null;
 
     // 相似度归并（活跃窗口内的非归档条目才可被并入）
     if (vector) {

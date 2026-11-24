@@ -34,20 +34,27 @@ function insertRaw(url: string, publishedAt: string | null, archived = false) {
 function fakeEmbed() {
   const vec = (seed: number) => Array.from({ length: 2048 }, (_, i) => (i === seed ? 1 : 0.01));
   let calls = 0;
+  const batchSizes: number[] = [];
   return {
     model: "test-embed",
-    async embed(text: string) {
+    async embedMany(texts: string[]) {
       calls++;
-      const seed = text.includes("similar") ? 7 : 9;
-      return { vector: vec(seed), usage: { inputTokens: 5, outputTokens: 0 } };
+      batchSizes.push(texts.length);
+      return {
+        vectors: texts.map((t) => vec(t.includes("similar") ? 7 : [...t].reduce((a, c) => a + c.charCodeAt(0), 0) % 2048 || 42)), // 相异向量：同批不误归并
+        usage: { inputTokens: 5 * texts.length, outputTokens: 0 },
+      };
     },
     calls() {
       return calls;
     },
+    batchSizes() {
+      return batchSizes;
+    },
   };
 }
 
-describe("聚合 stage（AD-14 身份稳定 + AD-17 窗口 + AD-7 计量）", () => {
+describe("聚合 stage（AD-14 身份稳定 + AD-17 窗口 + AD-7 计量 + epic-7 按批）", () => {
   it("无 embed → 全 1:1 降级：归档标记随行，零 embedding 调用零记账", async () => {
     insertRaw("https://a.example.com/x", FRESH_A);
     insertRaw("https://old.example.com/y", "2025-11-01T00:00:00.000Z", true);
@@ -103,25 +110,71 @@ describe("聚合 stage（AD-14 身份稳定 + AD-17 窗口 + AD-7 计量）", ()
     const r4 = await runAggregation(db, { embed, now: NOW });
     expect(r4.merged).toBe(0);
     expect(r4.created).toBe(0);
-    // AD-7 计量：每次真实调用一行（A/B/C 各一）
+    // AD-7 计量：每成功批一行（A/B/C 三次聚合各一批，inputTokens=5×1）
     const usage = db.prepare("SELECT caller, model, input_tokens FROM usage_log").all() as Array<{ caller: string; model: string; input_tokens: number }>;
     expect(usage).toHaveLength(3);
     expect(usage.every((u) => u.caller === "aggregate" && u.model === "test-embed" && u.input_tokens === 5)).toBe(true);
   });
-});
 
-describe("embed 运行时失败降级（智谱 429 现场 2026-11-24：单条失败不得炸 job）", () => {
-  it("embed 抛错 → 该条降级 1:1（embedding null）、零记账、聚合照常完成", async () => {
-    insertRaw("https://a.example.com/x", FRESH_A);
-    insertRaw("https://b.example.com/y", FRESH_A);
+  it("11 条 pending → 恰好两批（10+1）：请求数 /N、usage 每批一行、tokens 合计", async () => {
+    const { ensureVec } = await import("../src/shared/db/vec");
+    if (!ensureVec(db)) {
+      console.warn("sqlite-vec 不可用，跳过批量用例（批级逻辑由纯聚合断言覆盖）");
+      return;
+    }
+    for (let i = 0; i < 11; i++) insertRaw(`https://x.example.com/${i}`, FRESH_A);
     const { runAggregation } = await import("../src/modules/pipeline/aggregateStage");
-    const embed = { model: "test-embed", async embed() { throw new Error("embedding HTTP 429"); } };
-    const r = await runAggregation(db, { embed, now: NOW }); // 不得抛——fetch.tick 曾因此整体失败
-    expect(r.created).toBe(2);
-    const rows = db.prepare("SELECT id, embedding FROM items").all() as Array<{ id: string; embedding: unknown }>;
-    expect(rows).toHaveLength(2);
-    for (const row of rows) expect(row.embedding).toBeNull();
-    expect(r.usageRows).toBe(0); // 失败零记账
-    expect(r.itemIds).toHaveLength(2); // fan-out 照常：降级条目照样可评估
+    const embed = fakeEmbed();
+    const r = await runAggregation(db, { embed, now: NOW });
+    expect(r.created).toBe(11);
+    expect(embed.calls()).toBe(2); // 11 条 → 10+1 两批，不是 11 次请求
+    expect(embed.batchSizes()).toEqual([10, 1]);
+    expect(r.usageRows).toBe(2);
+    const usage = db.prepare("SELECT input_tokens FROM usage_log").all() as Array<{ input_tokens: number }>;
+    expect(usage.map((u) => u.input_tokens)).toEqual([50, 5]); // 每批合计
+  });
+
+  it("归档条目跳过嵌入（不进批、零向量 1:1），非归档照常分批", async () => {
+    const { ensureVec } = await import("../src/shared/db/vec");
+    if (!ensureVec(db)) {
+      console.warn("sqlite-vec 不可用，跳过归档用例");
+      return;
+    }
+    insertRaw("https://old.example.com/z", "2025-11-01T00:00:00.000Z", true);
+    insertRaw("https://a.example.com/fresh", FRESH_A);
+    const { runAggregation } = await import("../src/modules/pipeline/aggregateStage");
+    const embed = fakeEmbed();
+    await runAggregation(db, { embed, now: NOW });
+    expect(embed.batchSizes()).toEqual([1]); // 归档的没进批
+    const rows = db.prepare("SELECT embedding, archived_on_arrival FROM items").all() as Array<{ embedding: unknown; archived_on_arrival: number }>;
+    const old = rows.find((r) => r.archived_on_arrival === 1)!;
+    expect(old.embedding).toBeNull(); // 归档条目零向量（AD-17 语义不变）
+  });
+
+  it("批级失败 → 该批全 1:1（null 向量）、零记账，其余批照常", async () => {
+    const { ensureVec } = await import("../src/shared/db/vec");
+    if (!ensureVec(db)) {
+      console.warn("sqlite-vec 不可用，跳过批级降级用例");
+      return;
+    }
+    for (let i = 0; i < 11; i++) insertRaw(`https://y.example.com/${i}`, FRESH_A);
+    const { runAggregation } = await import("../src/modules/pipeline/aggregateStage");
+    let calls = 0;
+    const embed = {
+      model: "test-embed",
+      async embedMany(texts: string[]) {
+        calls++;
+        if (calls === 1) throw new Error("embedding HTTP 429"); // 第一批（10 条）失败
+        return { vectors: texts.map(() => Array.from({ length: 2048 }, () => 0.01)), usage: { inputTokens: 5, outputTokens: 0 } };
+      },
+    };
+    const r = await runAggregation(db, { embed, now: NOW }); // 不得抛
+    expect(r.created).toBe(11);
+    const rows = db.prepare("SELECT embedding FROM items").all() as Array<{ embedding: unknown }>;
+    const nulls = rows.filter((x) => x.embedding === null).length;
+    const vecs = rows.filter((x) => x.embedding !== null).length;
+    expect(nulls).toBe(10); // 失败批整块降级
+    expect(vecs).toBe(1); // 成功批照常
+    expect(r.usageRows).toBe(1); // 只记成功批
   });
 });

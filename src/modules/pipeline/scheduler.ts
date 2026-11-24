@@ -29,6 +29,9 @@ export async function tick(
     // 数据主权（epic-6 票 03）：每日备份，同款 LOCAL_TZ 日 dedupe
     const bk = enqueue(db, { type: "platform.backup", dedupeKey: `backup:${day}`, now: opts.now });
     if (bk.queued) logEvent({ module: "pipeline", stage: "scheduler.enqueue", jobId: bk.id, type: "platform.backup", queued: true });
+    // 自愈闭环（epic-7 票 02）：每日补算 429 期降级的 null 向量条目
+    const re = enqueue(db, { type: "aggregate.reembed", dedupeKey: `reembed:${day}`, now: opts.now });
+    if (re.queued) logEvent({ module: "pipeline", stage: "scheduler.enqueue", jobId: re.id, type: "aggregate.reembed", queued: true });
   }
 
   // 领空队列：本 tick 产出的 job 当 tick 消化完

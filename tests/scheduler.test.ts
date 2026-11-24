@@ -80,3 +80,19 @@ describe("每日自产 platform.backup（epic-6 票 03，与 retention 同款形
     }
   });
 });
+
+describe("每日自产 aggregate.reembed（epic-7 票 02：自愈闭环）", () => {
+  it("LOCAL_TZ 日 dedupe：随 backup/retention 同款形状入队并本 tick 消化", async () => {
+    const { db, tick } = await setup();
+    const fetcher = { async fetch() { return { status: 200, body: "<rss></rss>" }; } };
+    await tick(db, { now: T0, fetcher });
+    const row = db
+      .prepare("SELECT status, dedupe_key FROM jobs WHERE type='aggregate.reembed'")
+      .get() as { status: string; dedupe_key: string };
+    expect(row?.dedupe_key).toBe("reembed:2026-01-01");
+    expect(row?.status).toBe("done"); // 空 items 早退，本 tick 消化完
+    await tick(db, { now: plusMin(T0, 1), fetcher });
+    const n = db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE type='aggregate.reembed'").get() as { n: number };
+    expect(n.n).toBe(1); // 同日 dedupe
+  });
+});

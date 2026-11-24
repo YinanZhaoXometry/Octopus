@@ -26,7 +26,7 @@ export function createOpenAIEmbedding(
   const maxAttempts = opts.maxAttempts ?? 4;
   return {
     model,
-    async embed(text: string) {
+    async embedMany(texts: string[]) {
       let lastError: Error = new Error("embedding：未尝试");
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         const ctl = new AbortController();
@@ -35,7 +35,7 @@ export function createOpenAIEmbedding(
           const res = await fetch(`${baseUrl}/embeddings`, {
             method: "POST",
             headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-            body: JSON.stringify({ model, input: [text] }),
+            body: JSON.stringify({ model, input: texts }),
             signal: ctl.signal,
           });
           if (res.status === 429 && attempt < maxAttempts) {
@@ -53,7 +53,7 @@ export function createOpenAIEmbedding(
             usage: { prompt_tokens: number; total_tokens: number };
           };
           return {
-            vector: json.data[0].embedding,
+            vectors: json.data.map((d) => d.embedding),
             usage: { inputTokens: json.usage.prompt_tokens, outputTokens: 0 },
           };
         } finally {

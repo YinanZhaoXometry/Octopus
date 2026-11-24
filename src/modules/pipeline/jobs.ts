@@ -131,6 +131,16 @@ export async function runJob(db: Db, job: JobRow, now: string, deps: StageDeps =
       }
       break;
     }
+    case "aggregate.reembed": {
+      try {
+        const { runReembed } = await import("./reembedStage");
+        await runReembed(db, { embed: deps.embed ?? null, now });
+        completeJob(db, job.id, now);
+      } catch (e) {
+        failJob(db, job.id, `reembed 失败：${String(e).slice(0, 300)}`, now);
+      }
+      break;
+    }
     case "platform.backup": {
       try {
         const { runBackup } = await import("./backupStage");

@@ -43,3 +43,17 @@ export function submitReEvaluate(db: Db, itemId: string, roleId: string, now: st
     .run(ulid(), `eval:${itemId}:${roleId}:reval:${minute}`, JSON.stringify({ itemId, roleId }), now);
   return { queued: res.changes > 0 };
 }
+
+/** epic-7 票 02：手动补算端点投递（jobs 只 INSERT）；分钟级独立 dedupe，不撞每日自产键（模式同手动重评）。 */
+export function submitReembed(db: Db, now: string): { queued: boolean } {
+  const day = localDate(now, envStr("LOCAL_TZ", "Asia/Shanghai"));
+  const minute = now.slice(0, 16);
+  const res = db
+    .prepare(
+      `INSERT INTO jobs (id, type, status, dedupe_key, payload, created_at)
+       VALUES (?, 'aggregate.reembed', 'pending', ?, '{}', ?)
+       ON CONFLICT(dedupe_key) DO NOTHING`,
+    )
+    .run(ulid(), `reembed:${day}:manual:${minute}`, now);
+  return { queued: res.changes > 0 };
+}

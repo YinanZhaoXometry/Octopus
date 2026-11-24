@@ -21,6 +21,7 @@ export const JOB_TYPES = [
   "retention.sweep",
   "platform.heartbeat",
   "platform.backup", // epic-6 票 03：每日备份（worker 自产运维前缀）
+  "aggregate.reembed", // epic-7 票 02：每日补算 null 向量（自愈闭环）
 ] as const;
 
 export type JobType = (typeof JOB_TYPES)[number];

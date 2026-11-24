@@ -167,6 +167,7 @@ describe("AD-18⑤ jobs.type 闭合枚举", () => {
     "retention.sweep",
     "platform.heartbeat", // epic-1 spec 2026-11-24：worker 心跳自检
     "platform.backup", // epic-6 票 03 2026-11-24：每日备份（数据主权，spine Deferred「备份策略」闭合）
+    "aggregate.reembed", // epic-7 票 02 2026-11-25：每日补算 null 向量（429 降级自愈闭环）
   ];
 
   it("枚举定义与 spine 清单全等（多一个少一个都红）", async () => {
