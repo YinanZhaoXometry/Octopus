@@ -40,3 +40,11 @@ title = "推送与收尾加固"
 description = "notifications 判据+Web Push（首达推一次）+免打扰+推送深链落战区；90 天正文保留任务；手动重评入口；SM 计量取数与端到端冒烟，全系统 Done when 核验。"
 covers = ["R8"]
 after = [{ epic = 4, needs = "指挥台落点（深链跳转的表面）" }]
+
+[[epic]]
+id = 6
+slug = "epic-v1-polish"
+title = "v1 微调：写者断言·全文抓取·备份策略"
+description = "补齐 AD-18② 表域写者断言（Phase 1 业务表已全就位，五断言全落真齿）；readability 全文抓取升级评估输入（清洗深度从 feed 自带正文升级为原文全文，FR-24 截断作用于全文）；SQLite 备份策略定档并写 AGENTS.md Gotchas。"
+covers = ["R6"]
+after = [{ epic = 5, needs = "Phase 1 全链收官基线" }]
