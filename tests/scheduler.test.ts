@@ -29,7 +29,7 @@ const plusMin = (iso: string, m: number) => new Date(new Date(iso).getTime() + m
 describe("worker tick（AD-1/AD-11，心跳自检）", () => {
   it("首 tick：自产心跳 job 并领取完成，完成戳=now", async () => {
     const { db, tick } = await setup();
-    const r = tick(db, { now: T0 });
+    const r = await tick(db, { now: T0 });
     expect(r.action).toBe("completed");
     const row = db
       .prepare("SELECT type, status, completed_at FROM jobs WHERE type='platform.heartbeat'")
@@ -40,8 +40,8 @@ describe("worker tick（AD-1/AD-11，心跳自检）", () => {
 
   it("同分钟重复 tick：dedupe 拦住重复入队，无活可领 → idle", async () => {
     const { db, tick } = await setup();
-    tick(db, { now: T0 });
-    const r = tick(db, { now: plusMin(T0, 0.5) });
+    await tick(db, { now: T0 });
+    const r = await tick(db, { now: plusMin(T0, 0.5) });
     expect(r.action).toBe("idle");
     const n = db.prepare("SELECT COUNT(*) AS n FROM jobs").get() as { n: number };
     expect(n.n).toBe(1); // 没有第二条心跳
@@ -49,8 +49,8 @@ describe("worker tick（AD-1/AD-11，心跳自检）", () => {
 
   it("下一分钟 tick：新心跳照常入队并完成（周期性）", async () => {
     const { db, tick } = await setup();
-    tick(db, { now: T0 });
-    const r = tick(db, { now: plusMin(T0, 1) });
+    await tick(db, { now: T0 });
+    const r = await tick(db, { now: plusMin(T0, 1) });
     expect(r.action).toBe("completed");
     const n = db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status='done'").get() as { n: number };
     expect(n.n).toBe(2);

@@ -46,15 +46,15 @@ describe("AD-18① 模块边界", () => {
 
 describe("AD-18③ URL 归一化单点", () => {
   it("URL 归一化逻辑只出现在 shared/db", () => {
-    // AD-6：规范化规则（去跟踪参、小写 host、去尾斜杠）只实现于 shared/db 一处。
-    // 防的事故：两个 builder 各用一套规范化规则，去重各自为政。
-    const pattern = /(normalizeUrl|urlHash|url_hash|canonicaliz\w*Url|normalize\w*Url)/i;
+    // AD-6：规范化规则只允许在 shared/db **定义**。别处 import 调用是正道，
+    // 本地再实现一份才是事故——所以扫定义（function/const），不扫 import。
+    const pattern = /(function\s+(?:normalizeUrl|urlHash)\b|const\s+(?:normalizeUrl|urlHash)\s*=)/;
     for (const f of walk(src())) {
       if (f.includes(join("shared", "db"))) continue;
       const hit = readFileSync(f, "utf8").match(pattern);
       expect(
         hit,
-        `AD-6/AD-18③：URL 归一化出现在 shared/db 之外（${rel(f)}）— 去重规则必须单点，先挪进 shared/db 再写`,
+        `AD-6/AD-18③：URL 归一化实现出现在 shared/db 之外（${rel(f)}）— 只准 import，不准另写`,
       ).toBeNull();
     }
   });
@@ -63,13 +63,15 @@ describe("AD-18③ URL 归一化单点", () => {
 describe("AD-18④ env 双向闭环", () => {
   it("代码读的每个 env 在模板里，模板每个条目有代码读", () => {
     // 防的事故：代码读了未登记的 env（部署时静默缺配置），或模板列了没人读的死键（凭证清单撒谎）。
-    // 框架自注入变量（非运营者配置）不属闭环范围。
+    // 框架自注入变量（非运营者配置）不属闭环范围。动态读走 envInt("NAME")，同样算数。
     const FRAMEWORK_INTERNAL = new Set(["NEXT_RUNTIME"]);
     const examplePath = join(ROOT, ".env.example");
     const codeVars = new Set<string>();
+    const envRead = /process\.env\.([A-Z][A-Z0-9_]*)|env(?:Int|Str)\(\s*["']([A-Z][A-Z0-9_]*)["']/g;
     for (const f of walk(src())) {
-      for (const m of readFileSync(f, "utf8").matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)) {
-        if (!FRAMEWORK_INTERNAL.has(m[1])) codeVars.add(m[1]);
+      for (const m of readFileSync(f, "utf8").matchAll(envRead)) {
+        const name = m[1] ?? m[2];
+        if (name && !FRAMEWORK_INTERNAL.has(name)) codeVars.add(name);
       }
     }
     let templateVars: Set<string>;

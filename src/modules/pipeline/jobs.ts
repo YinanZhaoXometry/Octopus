@@ -89,14 +89,35 @@ export function failJob(db: Db, id: string, error: string, now: string): void {
 
 /**
  * 执行分发：jobs.type 闭合枚举的消费端守卫 —— 枚举外类型一律 fail，绝不静默跳过。
- * epic-1 只有 platform.heartbeat；业务类型随各自 epic 进枚举与本分发。
+ * deps 携带 stage 所需端口（AD-3：业务只认接口，测试注入 fixture）。
  */
-export function runJob(db: Db, job: JobRow, now: string): void {
+export interface StageDeps {
+  fetcher?: import("../../shared/ports/fetcher").FetcherPort;
+}
+
+export async function runJob(db: Db, job: JobRow, now: string, deps: StageDeps = {}): Promise<void> {
   switch (job.type as JobType) {
     case "platform.heartbeat":
       // 心跳的唯一产出：完成戳本身。05 以最近完成的心跳行推导 worker 活性。
       completeJob(db, job.id, now);
       break;
+    case "fetch.tick": {
+      if (!deps.fetcher) {
+        failJob(db, job.id, "fetch.tick 缺 fetcher 端口依赖（AD-3）", now);
+        return;
+      }
+      try {
+        const { runFetchTick } = await import("./fetchStage");
+        const r = await runFetchTick(db, { fetcher: deps.fetcher, now });
+        completeJob(db, job.id, now);
+        console.log(
+          JSON.stringify({ ts: now, module: "pipeline", stage: "fetch.tick", scanned: r.scanned, inserted: r.inserted, failures: r.failures }),
+        );
+      } catch (e) {
+        failJob(db, job.id, `fetch.tick 失败：${String(e).slice(0, 300)}`, now);
+      }
+      break;
+    }
     default:
       failJob(db, job.id, `jobs.type 闭合枚举（AD-11）：未知类型 ${job.type}，拒绝执行`, now);
   }
