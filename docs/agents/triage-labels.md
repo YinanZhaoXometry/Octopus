@@ -1,18 +1,19 @@
-# Triage labels
+# Triage Labels
 
-Five roles + done, written on the ticket's `**Status:**` line.
+The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker. Defaults kept (2026-11-24).
 
-- `needs-triage` — fresh, not yet looked at
-- `needs-info` — waiting on the owner or an external answer
-- `ready-for-agent` — an agent session can build it as-is
-- `ready-for-human` — needs the owner's hands or judgment
-- `wontfix` — closed without building; keep the ticket and record why
+| Label in mattpocock/skills | Label in our tracker | Meaning                                  |
+| -------------------------- | -------------------- | ---------------------------------------- |
+| `needs-triage`             | `needs-triage`       | Maintainer needs to evaluate this issue  |
+| `needs-info`               | `needs-info`         | Waiting on reporter for more information |
+| `ready-for-agent`          | `ready-for-agent`    | Fully specified, ready for an AFK agent  |
+| `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
+| `wontfix`                  | `wontfix`            | Will not be actioned                     |
 
-Completed work records `Status: done <date> — <commits>`.
+When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
-BMAD store mapping (audit 2026-11-23, see issue-tracker.md): `needs-triage`
-≈ entry `planned` · `needs-info` ≈ `blocked`(blocked_at/blocked_reason) ·
-`ready-for-agent` ≈ `backlog`/`in-progress` 无 unknown · `ready-for-human` ≈
-`hitl = true` 的 entry · `wontfix` ≈ `dropped`（留票据记原因）· done ≈ plan
-文件 `done <date> — <commits>`。
+Where it is written: the `Status:` line near the top of an issue file under
+`.scratch/` (see `issue-tracker.md`). Completed work records
+`Status: done <date> — <commits>`.
 
+Edit the "Label in our tracker" column to match whatever vocabulary you actually use.

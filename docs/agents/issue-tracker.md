@@ -1,38 +1,71 @@
-# Issue tracker: BMAD tickets（本地 markdown store）
+# Issue tracker: Local Markdown
 
-Location: `docs/initiative-intel-command-center/tickets/`
-（`tickets.py` = `uv run _bmad/scripts/tickets.py --project-root .`；rows carry
-`store`。审计更新 2026-11-23；declared home = docs/。）
+Issues and specs for this repo live as markdown files in `.scratch/` (committed
+to git; no GitHub Issues). Set up 2026-11-24.
 
-- `tickets.toml` — **epic 看板真值**：一个 `[[epic]]` 一 epic，表序 = build
-  order，`id` 永不复用
-- `epic-<slug>/epic-<slug>.md` — epic 票据（壳 → refined → stories 计划）
-- `epic-<slug>/tickets/tickets.toml` — 该 epic 的 story/spike/bug entries
-- `epic-<slug>/tickets/story-*.md` — leaf 票据（pull 时落盘；status/assignee
-  住在同名 `-plan.md`，不入 tracker）
+## Layout: Phase → Epic → Issue
 
-## Ticket shape (entry)
+Epics restart at 1 inside each Phase.
 
-    id / type(story|spike|bug) / title / description / verify（一句话可验）
-    covers = ["R<n>"]   ← initiative Requirements ids
-    after = [<sibling id> | "<epic id>.<entry id>" | "epic-<slug>"]
-    hitl / risk / refine / notes …
+```text
+.scratch/phase-<N>-<slug>/
+└── epic-<M>-<slug>/
+    ├── spec.md              # complete user stories & technical spec
+    ├── epic.md              # slice table, parallel groups, status overview
+    └── issues/
+        ├── 01-<slug>.md     # one vertical slice per file, numbered from 01
+        └── 02-<slug>.md
+```
 
-状态语义（triage-labels.md 的角色 ↔ BMD 状态）：
-`planned`≈needs-triage · `blocked`(blocked_at)≈needs-info · `in-progress`
-· `review` · `done`（plan 文件 `Status: done <date> — <commits>`）· `dropped`≈wontfix。
+Current Phase: `phase-1-v1` (the five epics of the v1 system). It is created
+when its first epic is planned; nothing is there yet.
 
-## Frontier
+## Relationship to the BMAD epic board
 
-Open + unblocked + ready entries, lowest id first — computed by
-`tickets.py next` / `status` from disk every time, never memorized across
-sessions.
+The epic board is not duplicated here. Each `epic-<M>-<slug>/` pairs 1:1 with
+the BMAD epic of the same number and slug in
+`docs/initiative-intel-command-center/tickets/` (`epic-1-platform-baseline` ↔
+`tickets/epic-platform-baseline/`). `epic.md` carries the link; the board
+stays the truth for what the epics are and their build order.
 
-## Semantics (what skills mean by these phrases)
+| Concern | Truth |
+| --- | --- |
+| Which epics exist, build order, dependencies | `tickets/tickets.toml` |
+| What an epic delivers, its Done-when | the BMAD epic shell |
+| Slices, parallel groups, slice status | `.scratch/.../epic.md` + `issues/` |
 
-- **Publish to the tracker** = write the ticket/board files AND commit
-  (+push, when a remote exists) to main in the same session. Tracker 远端
-  同步走 BMAD store 的 `write`/`query` 动词（如未来配置 tracker）。
-- **Fetch ticket** = `git pull`, then `tickets.py status` / `find` fresh —
-  numbers and status always from disk.
-- 阶段索引：`.scratch/phase-1/roadmap.md` 指向本看板，不另立真值。
+One slicing pipeline per epic: stories are cut with `/to-tickets` into
+`issues/`. Do not also cut BMAD story tickets for the same epic.
+
+## Conventions
+
+- Standalone bugfix outside an epic: its own `.scratch/<slug>/` directory with
+  a `Status:` line. A bug found inside an epic is an `issues/` file there.
+- Status is a `Status:` line near the top of each issue file (see
+  `triage-labels.md` for the role strings). `epic.md` mirrors it as ✅ / ⬜ in
+  the same commit.
+- Comments and conversation history append to the bottom of the file under a
+  `## Comments` heading.
+- Carry decision IDs into `spec.md` and `issues/`: spine `AD-n`, initiative
+  `R<n>` / `C<n>`.
+
+## When a skill says "publish to the issue tracker"
+
+Create a new file under `.scratch/phase-<N>-<slug>/epic-<M>-<slug>/` (or
+`.scratch/<slug>/` for a standalone bugfix), creating directories as needed.
+
+## When a skill says "fetch the relevant ticket"
+
+Read the file at the referenced path. The user will normally pass the path or
+the issue number directly. Numbers come from the files on disk, never from memory.
+
+## Wayfinding operations
+
+Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
+
+- **Map**: `.scratch/<effort>/map.md` (the Notes / Decisions-so-far / Fog body).
+- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
+- **Blocking**: a `Blocked by: NN, NN` line near the top. A ticket is unblocked when every file it lists is `resolved`.
+- **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
+- **Claim**: set `Status: claimed` and save before any work.
+- **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
