@@ -7,6 +7,7 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
 
 /**
  * jobs.type 闭合枚举（AD-11）：新类型必须先入此枚举与断言⑤的测试，再使用。
@@ -135,3 +136,37 @@ export const usageLog = sqliteTable("usage_log", {
   outputTokens: integer("output_tokens").notNull().default(0),
   createdAt: text("created_at").notNull(),
 });
+
+/* ── 幕僚域（epic-3 前半）。表域写者：roles→roles 模块（AD-5/AD-9）── */
+
+/**
+ * 幕僚（PRD §3）：rules 三件套为唯一事实源，compiled_system_prompt 是其纯函数
+ * 编译产物（roles 模块 compilePrompt）；手改 Prompt 置 prompt_overridden。
+ * prompt_version = sha256(prompt) 前 10 位（AD-9）——措辞任何变化皆新版本。
+ */
+export const roles = sqliteTable(
+  "roles",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    goal: text("goal").notNull(),
+    inclusionRules: text("inclusion_rules").notNull().default(""),
+    noiseRules: text("noise_rules").notNull().default(""),
+    noiseKeywords: text("noise_keywords").notNull().default(""),
+    reportFormat: text("report_format").notNull().default(""),
+    quickActions: text("quick_actions"),
+    compiledSystemPrompt: text("compiled_system_prompt").notNull(),
+    promptOverridden: integer("prompt_overridden", { mode: "boolean" }).notNull().default(false),
+    promptVersion: text("prompt_version").notNull(),
+    hotkey: integer("hotkey"),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    // R1：热键随新建/归档自动分配释放且永不冲突——部分唯一索引兜底（仅活跃行占号）
+    uniqueIndex("roles_hotkey_active_uk")
+      .on(t.hotkey)
+      .where(sql`is_active = 1 AND hotkey IS NOT NULL`),
+  ],
+);

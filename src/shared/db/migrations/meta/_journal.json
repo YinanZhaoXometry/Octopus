@@ -22,6 +22,13 @@
       "when": 1795507885370,
       "tag": "0002_slippery_major_mapleleaf",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795509193835,
+      "tag": "0003_fine_pepper_potts",
+      "breakpoints": true
     }
   ]
 }
