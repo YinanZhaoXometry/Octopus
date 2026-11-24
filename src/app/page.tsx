@@ -7,7 +7,9 @@ export default function CommandDeckShell() {
   return (
     <main>
       <h1>个人情报指挥中心</h1>
-      <p>指挥台空壳 — epic-1 平台基线</p>
+      <p>
+        指挥台空壳 — epic-1 平台基线（信息源管理见 <a href="/sources" className="underline">/sources</a>）
+      </p>
       <ul>
         <li>app: {h.app}</li>
         <li>db: {h.db}{h.detail ? `（${h.detail}）` : ""}</li>

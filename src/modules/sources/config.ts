@@ -50,3 +50,46 @@ export function updateSource(
 export function deleteSource(db: Db, id: string): void {
   db.prepare("DELETE FROM sources WHERE id = ?").run(id);
 }
+
+/** 管理页列表（只读 join 运行时健康；R5/FR-16）。 */
+export function listSources(db: Db): Array<{
+  id: string;
+  kind: string;
+  title: string;
+  url: string;
+  isPaused: boolean;
+  isHealthy: boolean;
+  consecutiveFailures: number;
+  lastOkAt: string | null;
+  nextFetchAt: string | null;
+}> {
+  return db
+    .prepare(
+      `SELECT s.id, s.kind, s.title, s.url, s.is_paused,
+              COALESCE(h.is_healthy, 1) AS is_healthy,
+              COALESCE(h.consecutive_failures, 0) AS consecutive_failures,
+              h.last_ok_at, h.next_fetch_at
+       FROM sources s LEFT JOIN source_health h ON h.source_id = s.id
+       ORDER BY s.created_at, s.id`,
+    )
+    .all()
+    .map((r: any) => ({
+      id: r.id,
+      kind: r.kind,
+      title: r.title,
+      url: r.url,
+      isPaused: r.is_paused === 1,
+      isHealthy: r.is_healthy === 1,
+      consecutiveFailures: r.consecutive_failures,
+      lastOkAt: r.last_ok_at ?? null,
+      nextFetchAt: r.next_fetch_at ?? null,
+    }));
+}
+
+/** 顶栏警示数据（FR-16）：不健康源计数——指挥台 epic-4 直接渲染。 */
+export function unhealthyCount(db: Db): number {
+  const r = db
+    .prepare("SELECT COUNT(*) AS n FROM source_health WHERE is_healthy = 0")
+    .get() as { n: number };
+  return r.n;
+}
