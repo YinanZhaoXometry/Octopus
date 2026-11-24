@@ -1,4 +1,12 @@
-import { index, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  blob,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 /**
  * jobs.type 闭合枚举（AD-11）：新类型必须先入此枚举与断言⑤的测试，再使用。
@@ -41,3 +49,89 @@ export const jobs = sqliteTable(
     index("jobs_status_idx").on(t.status),
   ],
 );
+
+/* ── 摄取域（epic-2）。表域写者：sources→sources 模块；其余→pipeline（AD-5）── */
+
+export const SOURCE_KINDS = ["rss", "hackernews", "arxiv"] as const;
+export type SourceKind = (typeof SOURCE_KINDS)[number];
+
+/** 纯订阅配置（AD-5）；运行时健康/调度态在 source_health。 */
+export const sources = sqliteTable("sources", {
+  id: text("id").primaryKey(),
+  kind: text("kind").notNull(),
+  title: text("title").notNull(),
+  url: text("url").notNull(),
+  isPaused: integer("is_paused", { mode: "boolean" }).notNull().default(false),
+  createdAt: text("created_at").notNull(),
+});
+
+/** 运行时健康与调度态（R5/FR-16）：连续 ≥5 败→不健康，一次成功→复原清零。 */
+export const sourceHealth = sqliteTable("source_health", {
+  sourceId: text("source_id")
+    .primaryKey()
+    .references(() => sources.id, { onDelete: "cascade" }),
+  lastFetchAt: text("last_fetch_at"),
+  lastOkAt: text("last_ok_at"),
+  consecutiveFailures: integer("consecutive_failures").notNull().default(0),
+  isHealthy: integer("is_healthy", { mode: "boolean" }).notNull().default(true),
+  nextFetchAt: text("next_fetch_at").notNull(),
+  lastError: text("last_error"),
+});
+
+/** 抓取产物（AD-14）：url_hash UK = 去重物理基础；source_id SET NULL = 删源不删情报。 */
+export const rawEntries = sqliteTable(
+  "raw_entries",
+  {
+    id: text("id").primaryKey(),
+    urlHash: text("url_hash").notNull(),
+    url: text("url").notNull(),
+    sourceId: text("source_id").references(() => sources.id, { onDelete: "set null" }),
+    title: text("title"),
+    bodyText: text("body_text"),
+    publishedAt: text("published_at"),
+    discoveredAt: text("discovered_at").notNull(),
+    archivedOnArrival: integer("archived_on_arrival", { mode: "boolean" }).notNull().default(false),
+    itemId: text("item_id"),
+  },
+  (t) => [
+    uniqueIndex("raw_entries_url_hash_uk").on(t.urlHash),
+    index("raw_entries_item_idx").on(t.itemId),
+  ],
+);
+
+/** 聚合情报（AD-14）：canonical=最早发布成员；embedding 2048d（BLOB float32，可空）。 */
+export const items = sqliteTable("items", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  bodyClean: text("body_clean"),
+  publishedAt: text("published_at"),
+  archivedOnArrival: integer("archived_on_arrival", { mode: "boolean" }).notNull().default(false),
+  embedding: blob("embedding", { mode: "buffer" }),
+  createdAt: text("created_at").notNull(),
+});
+
+/** 成员关系（AD-14）：新来源并入已有情报不换 item id。 */
+export const itemSources = sqliteTable(
+  "item_sources",
+  {
+    itemId: text("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    rawEntryId: text("raw_entry_id")
+      .notNull()
+      .references(() => rawEntries.id, { onDelete: "cascade" }),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.rawEntryId] })],
+);
+
+/** 计量台账（AD-7）：append-only，仅 INSERT；预算判定 epic-3 随 LLM 落地。 */
+export const usageLog = sqliteTable("usage_log", {
+  id: text("id").primaryKey(),
+  caller: text("caller").notNull(),
+  roleId: text("role_id"),
+  model: text("model").notNull(),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+});

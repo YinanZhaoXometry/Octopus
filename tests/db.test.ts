@@ -41,12 +41,22 @@ describe("迁移基座（C5，state-in-DB）", () => {
     const tables = (second as { sql: string }[]).map((r) => r.sql).join("\n");
     expect(tables).toContain("jobs");
     expect(tables).toContain("dedupe_key");
+    for (const t of ["sources", "source_health", "raw_entries", "items", "item_sources", "usage_log"]) {
+      expect(tables).toContain(t);
+    }
+    // 种子源（grill 决议：仅 HN 官方 RSS）
+    const seed = db.prepare("SELECT kind, url FROM sources LIMIT 1").get() as { kind: string; url: string };
+    expect(seed).toEqual({ kind: "hackernews", url: "https://news.ycombinator.com/rss" });
     // dedupe_key 唯一索引在位（AD-11 入队幂等的物理基础）
     const dup = expect(() =>
       db.exec("INSERT INTO jobs (id, type, status, dedupe_key, created_at) VALUES ('a','platform.heartbeat','pending','k1','2026-01-01T00:00:00Z'),('b','platform.heartbeat','pending','k1','2026-01-01T00:00:00Z')"),
     );
     // sqlite 中 UNIQUE 索引对 NULL 不去重，但同键两行必须炸
     dup.toThrowError();
+    // raw_entries.url_hash UK = 抓取去重的物理基础（AD-6）
+    expect(() =>
+      db.exec("INSERT INTO raw_entries (id, url_hash, url, discovered_at) VALUES ('r1','h','https://a','2026-01-01T00:00:00Z'),('r2','h','https://a','2026-01-01T00:00:00Z')"),
+    ).toThrowError();
     db.close();
   });
 });
