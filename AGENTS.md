@@ -129,6 +129,11 @@ Remote: `github.com/YinanZhaoXometry/octopus`（private），2026-11-24 登记
 ## Gotchas
 New entries land here, dated: **<symptom>** (<date>): <root cause>. <imperative rule.>
 
+- **金标标注对生产库要先停栈再取库** (2026-11-25): `docker cp` 活库主文件不带 WAL=部分快照
+  （评估行会缺）。流程：`docker compose stop`（优雅停=checkpoint）→ `docker run --rm
+  -v octopus_octopus-data:/vol -v "$PWD/data:/out" octopus-app cp /vol/octopus.db /out/vol.db`
+  → `DATABASE_PATH=$PWD/data/vol.db pnpm exec tsx scripts/golden.ts sample <roleId>` →
+  `… label <roleId>` 键盘标注 → `just up` 起回。golden 文件在 data/golden/（gitignored 本地主权）。
 - **中文生态源要自托管 RSSHub，不是加公共实例** (2026-11-25): `just up-cn`（compose profile cn，
   镜像 ~1GB 按需拉取）起 RSSHub 于宿主 1200；`.env` 设 `TRUSTED_FETCH_HOSTS=127.0.0.1:1200`；
   源管理页加 `http://127.0.0.1:1200/<route>`（route 查 docs.rsshub.app）。默认 `just up` 不含它。
