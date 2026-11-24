@@ -39,6 +39,11 @@ export function toggleFavorite(db: Db, itemId: string, now: string): { favorite:
   return { favorite: true };
 }
 
+/** 取消收藏（灵感库 DELETE 端点）：favorites 的写经 command 模块正门（AD-5/AD-18②）。 */
+export function unFavorite(db: Db, itemId: string): void {
+  db.prepare("DELETE FROM favorites WHERE item_id = ?").run(itemId);
+}
+
 export interface DeckCardRow {
   id: string;
   title: string;

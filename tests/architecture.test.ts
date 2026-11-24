@@ -9,6 +9,67 @@ const rel = (f: string) => f.slice(ROOT.length + 1);
 
 const WEB_MODULES = ["command", "roles", "sources"] as const;
 
+// ── AD-18② 表域写者（epic-6 票 01）────────────────────────────────────────
+// 归属真值 = spine AD-5 表（硬编码于此，注释同行标来源；spine 变更时同步本表）。
+// memlog 释疑补充（epic-6 refine 2026-11-24）：items_vec 写语句在 shared/db 单点（AD-6 式
+// 基础设施）；usage_log 双域（pipeline evaluator/aggregate + roles chief 宿主，AD-7 计量）；
+// llm_receipts 许 INSERT+UPDATE（回执生命周期 pending→completed/unknown），禁 DELETE。
+
+type Stmt = "INSERT" | "UPDATE" | "DELETE";
+
+const WRITE_PATTERNS: { stmt: Stmt; re: RegExp }[] = [
+  { stmt: "INSERT", re: /\bINSERT(?:\s+OR\s+(?:IGNORE|REPLACE))?\s+INTO\s+([a-z_][a-z0-9_]*)/gi },
+  { stmt: "UPDATE", re: /\bUPDATE\s+([a-z_][a-z0-9_]*)\s+SET\b/gi },
+  { stmt: "DELETE", re: /\bDELETE\s+FROM\s+([a-z_][a-z0-9_]*)/gi },
+];
+
+/** 从源码文本提取全部 SQL 写语句（语句类型 + 表名）。ON CONFLICT DO UPDATE SET 无表名，不误报。 */
+function extractWrites(text: string): { stmt: Stmt; table: string }[] {
+  const out: { stmt: Stmt; table: string }[] = [];
+  for (const { stmt, re } of WRITE_PATTERNS) {
+    for (const m of text.matchAll(re)) out.push({ stmt, table: m[1] });
+  }
+  return out;
+}
+
+// 路径（相对 src/）→ 域；未映射区域默认零写权限（app 路由、shared 其余、未来新目录）。
+function domainOf(relPath: string): string {
+  if (relPath.startsWith("modules/pipeline/")) return "pipeline";
+  if (relPath.startsWith("modules/roles/")) return "roles";
+  if (relPath.startsWith("modules/sources/")) return "sources";
+  if (relPath.startsWith("modules/command/")) return "command";
+  if (relPath.startsWith("shared/db/")) return "shared-db";
+  return "unmapped";
+}
+
+// "*" = 全语句；数组 = 白名单语句。
+const OWNERSHIP: Record<string, Record<string, "*" | Stmt[]>> = {
+  pipeline: {
+    raw_entries: "*", items: "*", item_sources: "*", evaluations: "*",
+    notifications: "*", source_health: "*", jobs: "*", // spine AD-5：流水线全域；jobs 消费域
+    usage_log: ["INSERT"], llm_receipts: ["INSERT", "UPDATE"],
+  },
+  roles: { roles: "*", usage_log: ["INSERT"] }, // chief 计量宿主（AD-7 含参谋长）
+  sources: { sources: "*" },
+  command: {
+    jobs: ["INSERT"], // AD-2/AD-5：仅投递
+    read_state: "*", favorites: "*", preferences: "*", push_subscriptions: "*", // epic-5 释疑行
+  },
+  "shared-db": { items_vec: "*" }, // vec 单点（AD-6 式基础设施，调用方 pipeline）
+};
+
+/** 文件（相对 src/ 的路径）+ 源码文本 → 违反 AD-5 的写语句清单。 */
+function violationsFor(relPath: string, text: string): { stmt: Stmt; table: string }[] {
+  const own = OWNERSHIP[domainOf(relPath)] ?? {};
+  const out: { stmt: Stmt; table: string }[] = [];
+  for (const w of extractWrites(text)) {
+    const rule = own[w.table];
+    if (rule === "*" || (Array.isArray(rule) && rule.includes(w.stmt))) continue;
+    out.push(w);
+  }
+  return out;
+}
+
 function walk(dir: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -124,6 +185,75 @@ describe("AD-18⑤ jobs.type 闭合枚举", () => {
           `AD-11/AD-18⑤：${rel(f)} 出现枚举外 job 类型 ${m[1]} — 先入 shared/db/schema JOB_TYPES 与本测试`,
         ).toBe(true);
       }
+    }
+  });
+});
+
+describe("AD-18② 表域写者", () => {
+  // matcher 纯函数（本文件内定义）：从源码文本提取 SQL 写语句（语句类型 + 表名）。
+  // 覆盖四种形态：INSERT INTO / INSERT OR IGNORE|REPLACE INTO / UPDATE <t> SET / DELETE FROM。
+  // ON CONFLICT ... DO UPDATE SET 不带表名，不误报；叙述性注释含关键字属已知取舍（同断言⑤）。
+  it("matcher 识别全部写语句形态", () => {
+    expect(extractWrites(`db.prepare("INSERT INTO items (id) VALUES (?)")`)).toEqual([
+      { stmt: "INSERT", table: "items" },
+    ]);
+    expect(
+      extractWrites(`db.prepare("INSERT OR IGNORE INTO notifications (item_id, role_id) VALUES (?, ?)")`),
+    ).toEqual([{ stmt: "INSERT", table: "notifications" }]);
+    expect(extractWrites(`db.prepare("INSERT OR REPLACE INTO items_vec(item_id) VALUES (?)")`)).toEqual([
+      { stmt: "INSERT", table: "items_vec" },
+    ]);
+    expect(extractWrites("db.prepare(`UPDATE jobs SET status='done' WHERE id=?`)")).toEqual([
+      { stmt: "UPDATE", table: "jobs" },
+    ]);
+    expect(extractWrites(`db.prepare("DELETE FROM favorites WHERE item_id = ?")`)).toEqual([
+      { stmt: "DELETE", table: "favorites" },
+    ]);
+  });
+
+  it("非写语句不误报（SELECT / DO UPDATE SET 无表名 / CREATE TABLE DDL）", () => {
+    expect(extractWrites("SELECT * FROM items WHERE id = ?")).toEqual([]);
+    expect(extractWrites("ON CONFLICT(item_id, role_id) DO UPDATE SET disposition='read'")).toEqual([]);
+    expect(extractWrites("CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY)")).toEqual([]);
+  });
+
+  it("fixture 红：模块写归属外表即违规", () => {
+    const v = violationsFor("modules/command/deckState.ts", `db.prepare("DELETE FROM items WHERE id=?")`);
+    expect(v).toHaveLength(1);
+    expect(v[0]).toMatchObject({ stmt: "DELETE", table: "items" });
+  });
+
+  it("fixture 红：Web 层（app 路由）零直写 — 一切写经模块正门（AD-2）", () => {
+    const v = violationsFor("app/api/favorites/route.ts", `db.prepare("DELETE FROM favorites WHERE item_id = ?")`);
+    expect(v).toHaveLength(1);
+  });
+
+  it("fixture 红绿：usage_log append-only（AD-7 台账只进不判）；llm_receipts 许 UPDATE 禁 DELETE（回执生命周期）", () => {
+    expect(violationsFor("modules/pipeline/x.ts", "UPDATE usage_log SET input_tokens=1")).toHaveLength(1);
+    expect(violationsFor("modules/pipeline/x.ts", "DELETE FROM usage_log WHERE id=?")).toHaveLength(1);
+    expect(violationsFor("modules/pipeline/x.ts", "INSERT INTO usage_log (id) VALUES (1)")).toHaveLength(0);
+    expect(violationsFor("modules/roles/chief.ts", "INSERT INTO usage_log (id) VALUES (1)")).toHaveLength(0);
+    expect(violationsFor("modules/pipeline/x.ts", "UPDATE llm_receipts SET status='completed'")).toHaveLength(0);
+    expect(violationsFor("modules/pipeline/x.ts", "DELETE FROM llm_receipts WHERE id=?")).toHaveLength(1);
+    expect(violationsFor("modules/command/x.ts", "INSERT INTO llm_receipts (id) VALUES (1)")).toHaveLength(1);
+  });
+
+  it("fixture 绿红：jobs 双写者特例（AD-5 释疑行：command 投递 INSERT + pipeline 消费/自产运维 tick）", () => {
+    expect(violationsFor("modules/command/submit.ts", "INSERT INTO jobs (id, type) VALUES (1, 'x')")).toHaveLength(0);
+    expect(violationsFor("modules/pipeline/jobs.ts", "INSERT INTO jobs (id) VALUES (1)")).toHaveLength(0);
+    expect(violationsFor("modules/pipeline/jobs.ts", "UPDATE jobs SET status='done'")).toHaveLength(0);
+    expect(violationsFor("modules/roles/x.ts", "INSERT INTO jobs (id) VALUES (1)")).toHaveLength(1);
+    expect(violationsFor("modules/command/submit.ts", "UPDATE jobs SET status='done'")).toHaveLength(1);
+  });
+
+  it("存量全仓扫描绿（正例回归）", () => {
+    for (const f of walk(src())) {
+      const relPath = rel(f).slice("src/".length);
+      const v = violationsFor(relPath, readFileSync(f, "utf8"));
+      expect(
+        v,
+        `AD-5/AD-18②：${rel(f)} 违规写语句 ${JSON.stringify(v)} — 表域写者归属见 spine AD-5 表（防同一表被两模块写入的所有权含糊与双进程写冲突）；memlog 释疑行：items_vec 归 shared/db 单点、usage_log 双域（pipeline+roles 宿主）`,
+      ).toEqual([]);
     }
   });
 });

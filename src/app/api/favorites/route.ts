@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { openDb, defaultDbPath } from "@/shared/db/connection";
+import { unFavorite } from "@/modules/command/deckState";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export async function DELETE(req: Request) {
   if (!itemId) return NextResponse.json({ error: "itemId 必填" }, { status: 400 });
   const d = openDb(defaultDbPath());
   try {
-    d.prepare("DELETE FROM favorites WHERE item_id = ?").run(itemId);
+    unFavorite(d, itemId);
     return NextResponse.json({ ok: true });
   } finally {
     d.close();

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { ulid } from "ulidx";
 import { openDb, defaultDbPath } from "@/shared/db/connection";
+import { upsertSubscription } from "@/modules/command/pushSubscriptions";
 
 export const dynamic = "force-dynamic";
 
@@ -15,12 +15,7 @@ export async function POST(req: Request) {
   }
   const d = openDb(defaultDbPath());
   try {
-    d.prepare(
-      `INSERT INTO push_subscriptions (id, endpoint, p256dh, auth, created_at)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth`,
-    )
-      .run(ulid(), sub.endpoint, sub.keys.p256dh, sub.keys.auth, new Date().toISOString());
+    upsertSubscription(d, { endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth }, new Date().toISOString());
     return NextResponse.json({ ok: true }, { status: 201 });
   } finally {
     d.close();
