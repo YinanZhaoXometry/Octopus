@@ -4,7 +4,7 @@ title: "推送与收尾加固"
 parent: initiative-intel-command-center
 covers: ["R8"]
 after: ["epic-command-deck"]
-refined: false
+refined: true
 risk: low
 ---
 
@@ -33,6 +33,8 @@ risk: low
 - Touch point：pipeline 通知阶段 + push port + command 深链路由；`notifications` 表（pipeline 写）。
 
 ## References
+
+- spec — `../../../../.scratch/phase-1-v1/epic-5-notify-and-hardening/spec.md`（**refine 产物 2026-11-24**：判据链/免打扰记账/retention/手动重评/SM 脚本全定夺）
 
 - parent — `../../initiative-intel-command-center.md`（R8、Done when 全项、C4 保留策略）
 - architecture — `../../architecture-intel-command-center/architecture-intel-command-center.md`（AD-5/11/13、retention job）
