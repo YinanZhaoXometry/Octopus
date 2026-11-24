@@ -70,7 +70,8 @@ octopus/
 Planned (named owner epic; flip to exists in the same commit that lands it):
 
 ```text
-worker.ts          planned  Worker service entry (node-cron + job loop) — epic-1 ticket 04
+worker.ts          exists  Worker service entry (node-cron schedule per minute; tsx runtime).
+                           Boot: openDb(defaultDbPath()) + migrations + tick. Owns: no UI.
 docker-compose.yml planned  app + worker services sharing the SQLite volume — epic-1 ticket 06
 .github/workflows/ planned  CI mirror of `just spec` — epic-1 ticket 06 (file lands with the branch merge)
 ```

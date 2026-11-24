@@ -1,0 +1,58 @@
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+// 缝 A（运行时）：tick 用注入时钟驱动，测试不靠真实等待；cron 装配本身由票 06 的人工冒烟承载。
+let dir: string;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "octopus-sched-"));
+});
+
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+async function setup() {
+  const { openDb } = await import("../src/shared/db/connection");
+  const { runMigrations } = await import("../src/shared/db/migrate");
+  const { tick } = await import("../src/modules/pipeline/scheduler");
+  const db = openDb(join(dir, "sched.db"));
+  runMigrations(db);
+  return { db, tick };
+}
+
+const T0 = "2026-01-01T00:00:00.000Z";
+const plusMin = (iso: string, m: number) => new Date(new Date(iso).getTime() + m * 60_000).toISOString();
+
+describe("worker tick（AD-1/AD-11，心跳自检）", () => {
+  it("首 tick：自产心跳 job 并领取完成，完成戳=now", async () => {
+    const { db, tick } = await setup();
+    const r = tick(db, { now: T0 });
+    expect(r.action).toBe("completed");
+    const row = db
+      .prepare("SELECT type, status, completed_at FROM jobs WHERE type='platform.heartbeat'")
+      .get() as { type: string; status: string; completed_at: string };
+    expect(row.status).toBe("done");
+    expect(row.completed_at).toBe(T0);
+  });
+
+  it("同分钟重复 tick：dedupe 拦住重复入队，无活可领 → idle", async () => {
+    const { db, tick } = await setup();
+    tick(db, { now: T0 });
+    const r = tick(db, { now: plusMin(T0, 0.5) });
+    expect(r.action).toBe("idle");
+    const n = db.prepare("SELECT COUNT(*) AS n FROM jobs").get() as { n: number };
+    expect(n.n).toBe(1); // 没有第二条心跳
+  });
+
+  it("下一分钟 tick：新心跳照常入队并完成（周期性）", async () => {
+    const { db, tick } = await setup();
+    tick(db, { now: T0 });
+    const r = tick(db, { now: plusMin(T0, 1) });
+    expect(r.action).toBe("completed");
+    const n = db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status='done'").get() as { n: number };
+    expect(n.n).toBe(2);
+  });
+});

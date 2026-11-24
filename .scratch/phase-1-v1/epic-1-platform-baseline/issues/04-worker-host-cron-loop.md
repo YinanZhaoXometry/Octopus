@@ -4,9 +4,9 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done 2026-11-24（phase/1-v1）
 
-- [ ] tick 函数可手动触发（测试不靠真实等待）
-- [ ] cron 装配 1 分钟间隔；进程长跑日志可见周期心跳
-- [ ] 结构化日志字段齐：module / stage / jobId
-- [ ] `just spec` 绿
+- [x] tick 函数可手动触发（注入时钟，3 tests：首 tick 完成、同分钟 dedupe idle、次分钟周期新心跳）
+- [x] cron 装配 1 分钟间隔（node-cron v4 `schedule`）；进程长跑的周期心跳复核归票 06 compose 冒烟——本票已验 boot 即 tick、入队/领取/完成日志链
+- [x] 结构化日志字段齐：module / stage / jobId（shared/platform/log 一处产出）
+- [x] `just spec` 绿（16/16）
