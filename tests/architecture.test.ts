@@ -90,3 +90,35 @@ describe("AD-18④ env 双向闭环", () => {
     ).toEqual([]);
   });
 });
+
+describe("AD-18⑤ jobs.type 闭合枚举", () => {
+  // 独立真值来源：spine AD-11 五成员 + epic-1 spec 决议新增 platform.heartbeat（走 AD-11 正门）。
+  // 防的事故：新 job 类型不入枚举就使用 → 领取/重试/幂等语义各自为政。
+  const SPINE_ENUM = [
+    "fetch.tick",
+    "evaluate.item",
+    "evaluate.backfill",
+    "notify.push",
+    "retention.sweep",
+    "platform.heartbeat", // epic-1 spec 2026-11-24：worker 心跳自检
+  ];
+
+  it("枚举定义与 spine 清单全等（多一个少一个都红）", async () => {
+    const { JOB_TYPES } = await import("../src/shared/db/schema");
+    expect([...JOB_TYPES].sort()).toEqual([...SPINE_ENUM].sort());
+  });
+
+  it("源码中出现的 job 类型字面量都在枚举内", () => {
+    const members = new Set(SPINE_ENUM);
+    const literal = /["']((?:fetch|evaluate|notify|retention|platform)\.[a-z]+(?:\.[a-z]+)*)["']/g;
+    for (const f of walk(src())) {
+      const text = readFileSync(f, "utf8");
+      for (const m of text.matchAll(literal)) {
+        expect(
+          members.has(m[1]),
+          `AD-11/AD-18⑤：${rel(f)} 出现枚举外 job 类型 ${m[1]} — 先入 shared/db/schema JOB_TYPES 与本测试`,
+        ).toBe(true);
+      }
+    }
+  });
+});
