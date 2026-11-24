@@ -45,6 +45,7 @@ node:22-slim。
     just dev     # Next dev（指挥台）
     just spec    # ALL gates（tsc --noEmit + vitest：架构测试 + 行为测试），非零即败
     just up      # docker compose app+worker 双宿主（共享 SQLite 卷；down 用 docker compose down）
+    just backup  # 手动立即备份（worker 每日自产 platform.backup 同一路径；backups/ 保留 7 份）
 
     python3.14 _bmad/method/scripts/tickets.py status   # epic board: order, after, refined, gated_by
     python3.14 _bmad/method/scripts/tickets.py next     # frontier inside epics
@@ -112,7 +113,7 @@ Boolean env parse: only the exact string `true` counts as on.
 
 | Key | Owner file | Semantics |
 | --- | --- | --- |
-| `DATABASE_PATH` | `src/shared/db/connection.ts`（defaultDbPath） | SQLite 库文件路径；app 与 worker 必须指向同一文件（compose 卷 `/data/octopus.db`）。缺省 `./data/octopus.db`（gitignored）。 |
+| `DATABASE_PATH` | `src/shared/db/connection.ts`（defaultDbPath） | SQLite 库文件路径；app 与 worker 必须指向同一文件（compose 卷 `/data/octopus.db`）。缺省 `./data/octopus.db`（gitignored）。每日备份写同目录 `backups/` 子目录（epic-6 票 03，保留 7 份，随 data/ gitignored）。 |
 | `FETCH_INTERVAL_MIN` | `src/shared/platform/env.ts`（envInt；消费 `src/modules/pipeline/fetchStage.ts`） | 抓取轮询间隔（分钟）；单源间隔下限 5 分钟常量。缺省 30。 |
 | `EMBEDDING_BASE_URL` / `EMBEDDING_API_KEY` / `EMBEDDING_MODEL` | `src/shared/ports/embedding/openai.ts` | 智谱 embedding-3（2048 维，AD-16）；无 key → 聚合降级全 1:1。 |
 | `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | `src/shared/ports/llm/deepseek.ts` | deepseek-chat（AD-16）；无 key → 参谋长手动起草兜底、评估 job 显式失败。 |
@@ -127,6 +128,12 @@ Remote: `github.com/YinanZhaoXometry/octopus`（private），2026-11-24 登记
 ## Gotchas
 New entries land here, dated: **<symptom>** (<date>): <root cause>. <imperative rule.>
 
+- **数据库零备份 = 磁盘一坏全部个人决策档案丢失** (2026-11-24): SQLite 是唯一
+  状态（AD-12），评估/幕僚配置/收藏永久保留（PRD §7 数据主权），没有第二副本。
+  worker 每日自产 `platform.backup`（better-sqlite3 备份 API，WAL 一致快照）写
+  `DATABASE_PATH` 同目录 `backups/octopus-<LOCAL_TZ 日期>.db`，保留 7 份；
+  `just backup` 手动立即备份——大改 schema 或升级前先手动跑一次。恢复：
+  `docker compose down` → 备份文件覆盖 `DATABASE_PATH` 指向的库文件 → `just up`。
 - **BMAD scripts fail with `ModuleNotFoundError: No module named 'tomllib'`**
   (2026-11-23): the default `python3` is 3.9.5. Run them with `python3.14`
   (or `uv run`), never bare `python3`.

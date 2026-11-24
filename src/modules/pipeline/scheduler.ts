@@ -26,6 +26,9 @@ export async function tick(
     const day = localDate(opts.now, envStr("LOCAL_TZ", "Asia/Shanghai"));
     const rt = enqueue(db, { type: "retention.sweep", dedupeKey: `retention:${day}`, now: opts.now });
     if (rt.queued) logEvent({ module: "pipeline", stage: "scheduler.enqueue", jobId: rt.id, type: "retention.sweep", queued: true });
+    // 数据主权（epic-6 票 03）：每日备份，同款 LOCAL_TZ 日 dedupe
+    const bk = enqueue(db, { type: "platform.backup", dedupeKey: `backup:${day}`, now: opts.now });
+    if (bk.queued) logEvent({ module: "pipeline", stage: "scheduler.enqueue", jobId: bk.id, type: "platform.backup", queued: true });
   }
 
   // 领空队列：本 tick 产出的 job 当 tick 消化完

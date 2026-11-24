@@ -20,6 +20,7 @@ export const JOB_TYPES = [
   "notify.push",
   "retention.sweep",
   "platform.heartbeat",
+  "platform.backup", // epic-6 票 03：每日备份（worker 自产运维前缀）
 ] as const;
 
 export type JobType = (typeof JOB_TYPES)[number];

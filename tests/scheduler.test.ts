@@ -56,3 +56,27 @@ describe("worker tick（AD-1/AD-11，心跳自检）", () => {
     expect(n.n).toBe(2);
   });
 });
+
+describe("每日自产 platform.backup（epic-6 票 03，与 retention 同款形状）", () => {
+  it("LOCAL_TZ 日 dedupe：同日第二 tick 不重复；备份落 DATABASE_PATH 同目录 backups/", async () => {
+    const prevDbPath = process.env.DATABASE_PATH;
+    process.env.DATABASE_PATH = join(dir, "sched.db"); // 备份落 temp，不污染仓库 ./data
+    try {
+      const { db, tick } = await setup();
+      const fetcher = { async fetch() { return { status: 200, body: "<rss></rss>" }; } };
+      await tick(db, { now: T0, fetcher });
+      const first = db
+        .prepare("SELECT status, dedupe_key FROM jobs WHERE type='platform.backup'")
+        .get() as { status: string; dedupe_key: string };
+      expect(first?.dedupe_key).toBe("backup:2026-01-01"); // UTC 00:00 → 上海 08:00 同日
+      expect(first?.status).toBe("done"); // 本 tick 领空消化
+
+      await tick(db, { now: plusMin(T0, 1), fetcher });
+      const n = db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE type='platform.backup'").get() as { n: number };
+      expect(n.n).toBe(1); // 同日 dedupe：不重复自产
+    } finally {
+      if (prevDbPath === undefined) delete process.env.DATABASE_PATH;
+      else process.env.DATABASE_PATH = prevDbPath;
+    }
+  });
+});

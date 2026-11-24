@@ -1,6 +1,8 @@
+import { join, dirname } from "node:path";
 import { ulid } from "ulidx";
-import type { Db } from "../../shared/db/connection";
+import { defaultDbPath, type Db } from "../../shared/db/connection";
 import { JOB_TYPES, type JobType } from "../../shared/db/schema";
+import { envStr } from "../../shared/platform/env";
 
 /**
  * job 机制（AD-11）：原子领取、租约回收、dedupe_key 幂等入队、闭合类型枚举。
@@ -126,6 +128,17 @@ export async function runJob(db: Db, job: JobRow, now: string, deps: StageDeps =
         completeJob(db, job.id, now);
       } catch (e) {
         failJob(db, job.id, `retention 失败：${String(e).slice(0, 300)}`, now);
+      }
+      break;
+    }
+    case "platform.backup": {
+      try {
+        const { runBackup } = await import("./backupStage");
+        const backupDir = join(dirname(defaultDbPath()), "backups");
+        await runBackup(db, { backupDir, now, tz: envStr("LOCAL_TZ", "Asia/Shanghai") });
+        completeJob(db, job.id, now);
+      } catch (e) {
+        failJob(db, job.id, `backup 失败：${String(e).slice(0, 300)}`, now);
       }
       break;
     }

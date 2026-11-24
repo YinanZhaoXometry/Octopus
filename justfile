@@ -18,3 +18,7 @@ up:
 spec:
     pnpm exec tsc --noEmit
     pnpm exec vitest run
+
+# 手动立即备份一次（与 worker 每日自产 platform.backup 同一路径；DB 同目录 backups/ 保留 7 份）。
+backup:
+    pnpm exec tsx scripts/backup-now.ts

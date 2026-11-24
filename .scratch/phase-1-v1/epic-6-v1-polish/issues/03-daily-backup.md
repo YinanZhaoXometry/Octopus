@@ -4,10 +4,10 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done 2026-11-24
 
-- [ ] `platform.backup` 入 jobs.type 闭合枚举（枚举与⑤测试同 commit）
-- [ ] 每日自产 dedupe：同日重跑不重复备份；备份文件重新打开能读出原行（WAL 一致性）
-- [ ] 轮换：9 份假 dated 备份文件清点后剩最新 7 份
-- [ ] `just backup` 手动触发成功；AGENTS.md Commands 节条目 + Gotchas 恢复方法与 justfile 同 commit
-- [ ] `just spec` 全绿
+- [x] `platform.backup` 入 jobs.type 闭合枚举（枚举与⑤测试同 commit）
+- [x] 每日自产 dedupe：同日重跑不重复备份；备份文件重新打开能读出原行（WAL 一致性）
+- [x] 轮换：9 份假 dated 备份文件清点后剩最新 7 份
+- [x] `just backup` 手动触发成功；AGENTS.md Commands 节条目 + Gotchas 恢复方法与 justfile 同 commit
+- [x] `just spec` 全绿
