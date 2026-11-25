@@ -20,9 +20,9 @@ favorites 加可空列 note（一句话为什么收藏）与 tags（JSON 字符�
 
 ## Done when
 
-- [ ] 迁移 0008：favorites.note / favorites.tags 可空列（幂等重放）。
-- [ ] command 写面：setFavoriteMeta（note/tags 写者合规 AD-5）；GET 返回 note/tags。
-- [ ] 灵感库页：note/tags 展示 + 内联编辑 + 标签筛选；`just spec` 全绿。
+- [x] 迁移 0008：favorites.note / favorites.tags 可空列（幂等重放）。
+- [x] command 写面：setFavoriteMeta（note/tags 写者合规 AD-5）；GET 返回 note/tags。
+- [x] 灵感库页：note/tags 展示 + 内联编辑 + 标签筛选；`just spec` 全绿。
 
 ## Boundaries
 

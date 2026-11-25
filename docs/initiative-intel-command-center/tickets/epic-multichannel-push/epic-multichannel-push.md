@@ -20,9 +20,9 @@ Bark 与 Telegram Bot 适配器接 AD-3 端口多渠道位（PRD §6.2 v2 项部
 
 ## Done when
 
-- [ ] Bark/Telegram 适配器：fixture server 断言请求形状；env 缺项工厂 null。
-- [ ] notify 通道数组化：判据链既有断言零改动全过；全通道 null → skip 不写行；通道失败互不拖累、pushed 照记。
-- [ ] worker 三通道组装 + State truth 三 env 登记（④闭环绿）+ `just spec` 全绿。
+- [x] Bark/Telegram 适配器：fixture server 断言请求形状；env 缺项工厂 null。
+- [x] notify 通道数组化：判据链既有断言零改动全过；全通道 null → skip 不写行；通道失败互不拖累、pushed 照记。
+- [x] worker 三通道组装 + State truth 三 env 登记（④闭环绿）+ `just spec` 全绿。
 
 ## Boundaries
 

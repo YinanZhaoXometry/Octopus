@@ -20,9 +20,9 @@ roles 加可空列 score_threshold（NULL=全局默认 4）；高优判据三处
 
 ## Done when
 
-- [ ] 迁移 0007：roles.score_threshold 可空列（幂等重放）。
-- [ ] 判据三处统一 COALESCE(threshold,4)：notify / counts.highUnread / cards 构成裁决——阈值差异化断言（A 战区 5、B 战区 3 时各自归段正确）。
-- [ ] 白盒抽屉字段（2~5 校验、空=全局 4）；roles API 读写透传；`just spec` 全绿。
+- [x] 迁移 0007：roles.score_threshold 可空列（幂等重放）。
+- [x] 判据三处统一 COALESCE(threshold,4)：notify / counts.highUnread / cards 构成裁决——阈值差异化断言（A 战区 5、B 战区 3 时各自归段正确）。
+- [x] 白盒抽屉字段（2~5 校验、空=全局 4）；roles API 读写透传；`just spec` 全绿。
 
 ## Boundaries
 
