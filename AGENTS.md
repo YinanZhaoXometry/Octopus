@@ -120,6 +120,7 @@ Boolean env parse: only the exact string `true` counts as on.
 | `LLM_DAILY_TOKEN_BUDGET` | `src/modules/pipeline/evaluator.ts`（tokensToday） | 日 token 预算（input+output）；触顶评估暂停、次日 00:00（LOCAL_TZ）自动恢复。缺省 1,000,000。 |
 | `LOCAL_TZ` | `src/shared/platform/env.ts`（localDate） | 次日边界/免打扰窗口/Backfill 日期折算时区。缺省 Asia/Shanghai。 |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | `src/shared/ports/push/webpush.ts` | Web Push（FR-25）；无 key → 通知通道关闭（不写 notifications 行，高优仍计角标）。 |
+| `ADMIN_TOKEN` | `src/middleware.ts`（决策在 `src/shared/platform/adminGuard.ts`） | 写接口守卫（epic-16，spine Conventions）：拦 /api 的 POST/PUT/PATCH/DELETE；未配置=守卫关闭（localhost 信任模型）。配置后浏览器先 /login 落 httpOnly cookie，API 客户端带 `x-admin-token` header；`/api/auth` 自身豁免（路由自校验）。 |
 | `PUBLIC_BASE_URL` | `src/modules/pipeline/notify.ts` | 推送深链基地址（点击通知打开的 origin）。缺省 http://localhost:3000。 |
 | `BARK_URL` | `src/shared/ports/push/bark.ts` | Bark 推送端点（含 key，epic-10）；缺省=通道关闭。 |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | `src/shared/ports/push/telegram.ts` | Telegram Bot 推送（epic-10）；两者都配才启用。 |

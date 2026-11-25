@@ -4,10 +4,10 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done 2026-11-25
 
-- [ ] `shared/platform/adminGuard.ts` 纯函数：guardDecision 全矩阵 + sha256+timingSafeEqual + middlewareDecision（/api/auth 豁免）
-- [ ] `src/middleware.ts`（matcher /api/:path*）+ `src/app/api/auth/route.ts`（POST 登录/DELETE 登出）
-- [ ] `src/app/login/page.tsx` 单表单页（settings 页同范式）
-- [ ] `tests/adminGuard.test.ts` 全矩阵 + auth handler 直调断言
-- [ ] `.env.example` ADMIN_TOKEN 行 + AGENTS.md State truth；`just spec` 全绿
+- [x] `shared/platform/adminGuard.ts` 纯函数：guardDecision 全矩阵 + sha256+timingSafeEqual + middlewareDecision（/api/auth 豁免）
+- [x] `src/middleware.ts`（matcher /api/:path*）+ `src/app/api/auth/route.ts`（POST 登录/DELETE 登出）
+- [x] `src/app/login/page.tsx` 单表单页（settings 页同范式）
+- [x] `tests/adminGuard.test.ts` 全矩阵 + auth handler 直调断言
+- [x] `.env.example` ADMIN_TOKEN 行 + AGENTS.md State truth；`just spec` 全绿

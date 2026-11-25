@@ -13,6 +13,8 @@ created: 2026-11-25
 
 | # | 票 | 阻塞于 | 交付 | 状态 |
 | --- | --- | --- | --- | --- |
-| 1 | middleware 守卫 + 登录面 | — | 局域网/远程写接口单管理员门；localhost 缺省零变化 | ⬜ |
+| 1 | middleware 守卫 + 登录面 | — | 局域网/远程写接口单管理员门；localhost 缺省零变化 | ✅ |
 
 （Phase 4 三 epic 共用 worktree ../octopus-phase-4 / branch phase/4-ops-hardening，每 epic 一 commit ff 合并 main。）
+
+**收口（2026-11-25）**：1/1 票 ✅，136 tests + build 干净（/login + Middleware 注册）。真暴露冒烟（token 401/header 200/cookie 流）随栈重建后跑。
