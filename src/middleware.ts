@@ -4,9 +4,10 @@ import { ADMIN_COOKIE, middlewareDecision } from "@/shared/platform/adminGuard";
 /**
  * ADMIN_TOKEN 写接口守卫（epic-16）：决策全在 adminGuard 纯函数（可测），
  * 本体只做接线。denied → 401 自说明（浏览器先 /login 落 cookie）。
+ * Edge runtime（无 node:crypto）——adminGuard 走 Web Crypto。
  */
-export function middleware(req: NextRequest) {
-  const decision = middlewareDecision(
+export async function middleware(req: NextRequest) {
+  const decision = await middlewareDecision(
     req.nextUrl.pathname,
     req.method,
     process.env.ADMIN_TOKEN ?? "",

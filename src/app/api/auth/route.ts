@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "ADMIN_TOKEN 未配置，守卫未启用" }, { status: 400 });
   }
   const b = (await req.json().catch(() => null)) as { token?: string } | null;
-  if (!b?.token || !tokensMatch(b.token, adminToken)) {
+  if (!b?.token || !(await tokensMatch(b.token, adminToken))) {
     return NextResponse.json({ error: "令牌不符" }, { status: 401 });
   }
   const res = NextResponse.json({ ok: true });

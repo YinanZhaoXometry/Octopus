@@ -29,7 +29,7 @@ Next middleware（`src/middleware.ts`，matcher `/api/:path*`）统一拦写方�
 ## Implementation Decisions
 
 - **纯函数核心** `shared/platform/adminGuard.ts`：`guardDecision(method, adminToken, headerToken, cookieToken)` → `"pass" | "denied"`——非写方法（POST/PUT/PATCH/DELETE 之外，大小写不敏感）pass；token 未配置 pass；header/cookie 任一匹配 pass；否则 denied。**写方法集合含 PUT**（preferences 路由在用）。
-- **时序安全比较**：两侧各 sha256 成固定 32B 再 `timingSafeEqual`（避免长度不等抛错+时序泄露）。
+- **时序安全比较**：两侧各 sha256 成固定 32B 再逐字节定长比较（Web Crypto subtle——Edge runtime 无 node:crypto，Node 22 侧同可用；比较时间与内容无关）。
 - **middleware 薄壳**：`middlewareDecision(pathname, …)` 含 **`/api/auth` 豁免**（否则登录 POST 自身被拦=死锁），其余直通 guardDecision；denied → 401 `{error: 需要管理员凭据…}` 自说明。
 - **`/api/auth`**：POST `{token}`——env 未配置 400；不符 401；匹配 200 + Set-Cookie `admin_token`（httpOnly/sameSite=strict/path=/，maxAge 30d）；DELETE=登出（清 cookie，配置态下凭 cookie 可达）。
 - **`/login` 页**：单密码表单（shadcn Input/Button 同 settings 页范式）→ POST /api/auth → ok 跳 `/`；400 显示「未配置守卫」提示。

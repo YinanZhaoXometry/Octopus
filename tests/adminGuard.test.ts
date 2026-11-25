@@ -7,47 +7,47 @@ describe("adminGuard 守卫判定", () => {
 
   it("ADMIN_TOKEN 未配置：写方法也直通（localhost 信任模型）", async () => {
     const { guardDecision } = await import("../src/shared/platform/adminGuard");
-    expect(guardDecision("POST", "", null, undefined)).toBe("pass");
-    expect(guardDecision("DELETE", "", null, undefined)).toBe("pass");
+    expect(await guardDecision("POST", "", null, undefined)).toBe("pass");
+    expect(await guardDecision("DELETE", "", null, undefined)).toBe("pass");
   });
 
   it("读方法永不拦（配置态也一样）", async () => {
     const { guardDecision } = await import("../src/shared/platform/adminGuard");
-    expect(guardDecision("GET", "secret", null, undefined)).toBe("pass");
-    expect(guardDecision("HEAD", "secret", null, undefined)).toBe("pass");
+    expect(await guardDecision("GET", "secret", null, undefined)).toBe("pass");
+    expect(await guardDecision("HEAD", "secret", null, undefined)).toBe("pass");
   });
 
   it("配置态：无凭据写方法=denied；方法大小写不敏感", async () => {
     const { guardDecision } = await import("../src/shared/platform/adminGuard");
-    expect(guardDecision("POST", "secret", null, undefined)).toBe("denied");
-    expect(guardDecision("put", "secret", null, undefined)).toBe("denied");
-    expect(guardDecision("patch", "secret", null, undefined)).toBe("denied");
-    expect(guardDecision("delete", "secret", null, undefined)).toBe("denied");
+    expect(await guardDecision("POST", "secret", null, undefined)).toBe("denied");
+    expect(await guardDecision("put", "secret", null, undefined)).toBe("denied");
+    expect(await guardDecision("patch", "secret", null, undefined)).toBe("denied");
+    expect(await guardDecision("delete", "secret", null, undefined)).toBe("denied");
   });
 
   it("配置态：header 或 cookie 匹配任一=pass；错值=denied", async () => {
     const { guardDecision } = await import("../src/shared/platform/adminGuard");
-    expect(guardDecision("POST", "secret", "secret", undefined)).toBe("pass");
-    expect(guardDecision("POST", "secret", null, "secret")).toBe("pass");
-    expect(guardDecision("POST", "secret", "wrong", "also-wrong")).toBe("denied");
+    expect(await guardDecision("POST", "secret", "secret", undefined)).toBe("pass");
+    expect(await guardDecision("POST", "secret", null, "secret")).toBe("pass");
+    expect(await guardDecision("POST", "secret", "wrong", "also-wrong")).toBe("denied");
     // header 在场优先（空串 header 视为缺席，回退 cookie）
-    expect(guardDecision("POST", "secret", "", "secret")).toBe("pass");
-    expect(guardDecision("POST", "secret", null, "")).toBe("denied");
+    expect(await guardDecision("POST", "secret", "", "secret")).toBe("pass");
+    expect(await guardDecision("POST", "secret", null, "")).toBe("denied");
   });
 
   it("tokensMatch：等值 true / 异值 false / 不等长不抛（sha256 定长后比较）", async () => {
     const { tokensMatch } = await import("../src/shared/platform/adminGuard");
-    expect(tokensMatch("abc", "abc")).toBe(true);
-    expect(tokensMatch("abc", "xyz")).toBe(false);
-    expect(tokensMatch("a".repeat(100), "b")).toBe(false);
+    expect(await tokensMatch("abc", "abc")).toBe(true);
+    expect(await tokensMatch("abc", "xyz")).toBe(false);
+    expect(await tokensMatch("a".repeat(100), "b")).toBe(false);
   });
 
   it("middlewareDecision：/api/auth 豁免（登录 POST 不死锁），其余直通", async () => {
     const { middlewareDecision } = await import("../src/shared/platform/adminGuard");
-    expect(middlewareDecision("/api/auth", "POST", "secret", null, undefined)).toBe("pass");
-    expect(middlewareDecision("/api/auth/logout-not", "POST", "secret", null, undefined)).toBe("denied");
-    expect(middlewareDecision("/api/roles", "POST", "secret", "secret", undefined)).toBe("pass");
-    expect(middlewareDecision("/api/roles", "GET", "secret", null, undefined)).toBe("pass");
+    expect(await middlewareDecision("/api/auth", "POST", "secret", null, undefined)).toBe("pass");
+    expect(await middlewareDecision("/api/auth/logout-not", "POST", "secret", null, undefined)).toBe("denied");
+    expect(await middlewareDecision("/api/roles", "POST", "secret", "secret", undefined)).toBe("pass");
+    expect(await middlewareDecision("/api/roles", "GET", "secret", null, undefined)).toBe("pass");
   });
 });
 

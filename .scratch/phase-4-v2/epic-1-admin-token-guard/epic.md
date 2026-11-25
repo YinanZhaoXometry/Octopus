@@ -17,4 +17,4 @@ created: 2026-11-25
 
 （Phase 4 三 epic 共用 worktree ../octopus-phase-4 / branch phase/4-ops-hardening，每 epic 一 commit ff 合并 main。）
 
-**收口（2026-11-25）**：1/1 票 ✅，136 tests + build 干净（/login + Middleware 注册）。真暴露冒烟（token 401/header 200/cookie 流）随栈重建后跑。
+**收口（2026-11-25）**：1/1 票 ✅，136 tests + build 干净（/login + Middleware 注册）。真暴露冒烟（token 401/header 200/cookie 流）随栈重建后跑。释疑：middleware=Edge runtime 无 node:crypto——adminGuard 改 Web Crypto subtle（sha256+定长逐字节比较同语义），vitest 在 Node 跑测不出此坑，真实栈冒烟逮住。
