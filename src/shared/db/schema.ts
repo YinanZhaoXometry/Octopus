@@ -146,6 +146,15 @@ export const usageLog = sqliteTable("usage_log", {
  * 编译产物（roles 模块 compilePrompt）；手改 Prompt 置 prompt_overridden。
  * prompt_version = sha256(prompt) 前 10 位（AD-9）——措辞任何变化皆新版本。
  */
+export const quickActionResults = sqliteTable("quick_action_results", {
+  id: text("id").primaryKey(),
+  itemId: text("item_id").notNull(),
+  roleId: text("role_id").notNull(),
+  action: text("action").notNull(),
+  result: text("result").notNull(),
+  createdAt: text("created_at").notNull(),
+}, (table) => [uniqueIndex("qa_item_role_action_uk").on(table.itemId, table.roleId, table.action)]);
+
 export const roles = sqliteTable(
   "roles",
   {

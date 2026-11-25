@@ -49,7 +49,7 @@ const OWNERSHIP: Record<string, Record<string, "*" | Stmt[]>> = {
     notifications: "*", source_health: "*", jobs: "*", // spine AD-5：流水线全域；jobs 消费域
     usage_log: ["INSERT"], llm_receipts: ["INSERT", "UPDATE"],
   },
-  roles: { roles: "*", usage_log: ["INSERT"] }, // chief 计量宿主（AD-7 含参谋长）
+  roles: { roles: "*", usage_log: ["INSERT"], quick_action_results: "*" }, // chief/快捷操作计量宿主（AD-7 含参谋长；QA 写者释疑 memlog 2026-11-25）
   sources: { sources: "*" },
   command: {
     jobs: ["INSERT"], // AD-2/AD-5：仅投递

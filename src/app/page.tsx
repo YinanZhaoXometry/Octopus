@@ -13,6 +13,7 @@ interface RoleRow {
   id: string;
   name: string;
   hotkey: number | null;
+  quickActions: string[] | null;
 }
 interface Counts {
   theaters: Record<string, { highUnread: number }>;
@@ -41,6 +42,7 @@ export default function CommandDeck() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [cardsByRole, setCardsByRole] = useState<Record<string, CardRow[]>>({});
   const [threshold, setThreshold] = useState(4); // 战区高优阈值（epic-11，全局默认 4）
+  const [qaState, setQaState] = useState<Record<string, { result?: string; loading?: boolean }>>({}); // epic-14：key=`${itemId}::${action}`
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [snoozedIds, setSnoozedIds] = useState<Set<string>>(new Set());
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
@@ -200,6 +202,37 @@ export default function CommandDeck() {
       body: JSON.stringify({ itemId, roleId: activeId, action }),
     });
   }, [activeId]);
+
+  const runQuickAction = useCallback(
+    async (itemId: string, action: string) => {
+      const key = `${itemId}::${action}`;
+      if (!activeId || qaState[key]?.result || qaState[key]?.loading) return;
+      setQaState((prev) => ({ ...prev, [key]: { loading: true } }));
+      const res = await fetch("/api/quick-action", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ itemId, roleId: activeId, action }),
+      });
+      const json = (await res.json()) as { result?: string; error?: string };
+      setQaState((prev) => ({ ...prev, [key]: { result: json.result ?? `执行失败：${json.error ?? res.status}` } }));
+    },
+    [activeId, qaState],
+  );
+
+  const saveQaNote = useCallback(
+    async (itemId: string, note: string) => {
+      if (!favorites.has(itemId)) {
+        await post(itemId, "favorite");
+        setFavorites((prev) => new Set([...prev, itemId]));
+      }
+      await fetch("/api/favorites", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ itemId, note }),
+      });
+    },
+    [favorites, post],
+  );
 
   const snooze = useCallback(
     (cardId: string) => {
@@ -362,6 +395,11 @@ export default function CommandDeck() {
             favorite={favorites.has(c.id)}
             highlight={highlightId.current === c.id}
             threshold={threshold}
+            quickActions={(roles.find((r) => r.id === activeId)?.quickActions as string[] | null) ?? []}
+            roleId={activeId ?? ""}
+            qa={qaState}
+            onQuickAction={runQuickAction}
+            onSaveQaNote={saveQaNote}
             noiseHref={noiseHref}
             onOpen={() => {
               const url = rowOf(c.id)?.sources.find((s) => s.url !== "#")?.url;
@@ -395,6 +433,11 @@ export default function CommandDeck() {
                   favorite={favorites.has(c.id)}
                   highlight={false}
                   threshold={threshold}
+                  quickActions={(roles.find((r) => r.id === activeId)?.quickActions as string[] | null) ?? []}
+                  roleId={activeId ?? ""}
+                  qa={qaState}
+                  onQuickAction={runQuickAction}
+                  onSaveQaNote={saveQaNote}
                   noiseHref={noiseHref}
                   onOpen={() => {
                     const url = rowOf(c.id)?.sources.find((s) => s.url !== "#")?.url;
@@ -489,12 +532,17 @@ function CardView(props: {
   favorite: boolean;
   highlight: boolean;
   threshold: number;
+  quickActions: string[];
+  roleId: string;
+  qa: Record<string, { result?: string; loading?: boolean }>;
+  onQuickAction: (itemId: string, action: string) => void;
+  onSaveQaNote: (itemId: string, note: string) => void;
   noiseHref: string;
   onOpen: () => void;
   onFavorite: () => void;
   onSnooze: () => void;
 }) {
-  const { card, row, muted, focused, favorite, highlight, threshold } = props;
+  const { card, row, muted, focused, favorite, highlight, threshold, quickActions, roleId, qa, onQuickAction, onSaveQaNote } = props;
   return (
     <article
       className={`group rounded-md border p-4 ${muted ? "opacity-60" : ""} ${
@@ -535,6 +583,43 @@ function CardView(props: {
             )}
             {favorite && <Badge variant="outline">已收藏</Badge>}
           </div>
+          {!card.failed && quickActions.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {quickActions.map((qa_name) => {
+                const key = `${card.id}::${qa_name}`;
+                const st = qa[key];
+                return (
+                  <button
+                    key={qa_name}
+                    className="rounded border px-1.5 py-0.5 text-xs hover:bg-accent disabled:opacity-50"
+                    disabled={st?.loading}
+                    onClick={() => onQuickAction(card.id, qa_name)}
+                  >
+                    {st?.loading ? "执行中…" : qa_name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {!card.failed &&
+            (quickActions as string[]).map((qa_name) => {
+              const st = qa[`${card.id}::${qa_name}`];
+              if (!st?.result) return null;
+              return (
+                <div key={qa_name} className="mt-2 rounded-md border bg-muted/40 p-2 text-xs">
+                  <div className="mb-1 flex items-center justify-between">
+                    <span className="font-medium">{qa_name} · 结果</span>
+                    <button
+                      className="rounded border px-1.5 py-0.5 hover:bg-accent"
+                      onClick={() => onSaveQaNote(card.id, st.result ?? "")}
+                    >
+                      存为收藏备注
+                    </button>
+                  </div>
+                  <p className="whitespace-pre-wrap">{st.result}</p>
+                </div>
+              );
+            })}
           {!card.failed && (
             <div className="mt-2 flex gap-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
               <Button variant="ghost" size="sm" onClick={props.onFavorite} aria-keyshortcuts="s">收藏（s）</Button>

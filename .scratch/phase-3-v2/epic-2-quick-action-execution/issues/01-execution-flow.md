@@ -4,10 +4,10 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done 2026-11-25
 
-- [ ] 迁移 0010（UK item+role+action 幂等）
-- [ ] runQuickAction：首执行落表+usage（caller=meta 带 role_id）/二次 cached 零 LLM/无 llm 与缺行显式报错
-- [ ] 架构 ② OWNERSHIP roles 域加 quick_action_results（注释标释疑）
-- [ ] POST/GET /api/quick-action；CardView chips+结果内联+「存收藏备注」
-- [ ] `just spec` 全绿
+- [x] 迁移 0010（UK item+role+action 幂等）
+- [x] runQuickAction：首执行落表+usage（caller=meta 带 role_id）/二次 cached 零 LLM/无 llm 与缺行显式报错
+- [x] 架构 ② OWNERSHIP roles 域加 quick_action_results（注释标释疑）
+- [x] POST/GET /api/quick-action；CardView chips+结果内联+「存收藏备注」
+- [x] `just spec` 全绿
