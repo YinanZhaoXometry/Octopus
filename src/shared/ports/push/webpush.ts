@@ -11,6 +11,7 @@ export function createWebPush(): (PushPort & { publicKey: string }) | null {
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) return null;
   return {
+    name: "webpush" as const,
     publicKey,
     async send(target: string, payload: { title: string; body: string; url: string }) {
       await sendNotification(

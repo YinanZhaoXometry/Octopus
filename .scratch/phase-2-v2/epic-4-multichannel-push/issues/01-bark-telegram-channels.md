@@ -4,11 +4,11 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done 2026-11-25
 
-- [ ] Bark 适配器：POST `<BARK_URL>` JSON `{title,body,url}`；env 缺项 → null；fixture server 断言形状
-- [ ] Telegram 适配器：POST sendMessage `{chat_id, text 三行}`；缺 token/chatId → null
-- [ ] PushPort 加 name；notify deps.channels：判据链既有断言零改动迁移全过
-- [ ] 全通道 null → skip 不写行（泛化零通道不烧首达）；webpush 零订阅但 bark 可用 → 照常推且记账
-- [ ] 通道抛错只记日志，他通道照发、pushed 照记（发送即记账语义原样）
-- [ ] worker 三通道组装；State truth 三 env + .env.example（④闭环绿）；`just spec` 全绿
+- [x] Bark 适配器：POST `<BARK_URL>` JSON `{title,body,url}`；env 缺项 → null；fixture server 断言形状
+- [x] Telegram 适配器：POST sendMessage `{chat_id, text 三行}`；缺 token/chatId → null
+- [x] PushPort 加 name；notify deps.channels：判据链既有断言零改动迁移全过
+- [x] 全通道 null → skip 不写行（泛化零通道不烧首达）；webpush 零订阅但 bark 可用 → 照常推且记账
+- [x] 通道抛错只记日志，他通道照发、pushed 照记（发送即记账语义原样）
+- [x] worker 三通道组装；State truth 三 env + .env.example（④闭环绿）；`just spec` 全绿

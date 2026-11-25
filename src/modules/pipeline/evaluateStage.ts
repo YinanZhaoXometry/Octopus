@@ -31,7 +31,7 @@ export async function runEvaluateJob(
   job: JobRow,
   llm: LlmPort,
   now: string,
-  deps: { push?: import("../../shared/ports/push").PushPort | null } = {},
+  deps: { channels?: import("../../shared/ports/push").PushPort[] } = {},
 ): Promise<EvaluateRunResult> {
   const payload = JSON.parse(job.payload ?? "{}") as { itemId?: string; roleId?: string; since?: string };
   const out: EvaluateRunResult = { evaluated: 0, failed: 0, filtered: 0 };
@@ -59,7 +59,7 @@ export async function runEvaluateJob(
       // AD-13 通知阶段：realtime≥4 → 判据链（首达/活跃/免打扰）；backfill 不进
       const { notifyScored } = await import("./notify");
       await notifyScored(db, {
-        push: deps.push ?? null,
+        channels: deps.channels ?? [],
         roleId,
         itemId: item.id,
         origin: job.type === "evaluate.backfill" ? "backfill" : "realtime",

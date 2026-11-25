@@ -25,9 +25,10 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-function fakePush() {
+function fakePush(name: "webpush" | "bark" | "telegram" = "webpush") {
   const sends: Array<{ target: string; payload: unknown }> = [];
   return {
+    name,
     sends,
     async send(target: string, payload: unknown) {
       sends.push({ target, payload });
@@ -41,10 +42,11 @@ function insertSubscription() {
   ).run(NOW);
 }
 
-async function notify(itemId = "i-1", push: unknown = fakePush(), now = NOW, origin = "realtime") {
+async function notify(itemId = "i-1", channels: unknown | unknown[] = [fakePush()], now = NOW, origin = "realtime") {
   const { notifyScored } = await import("../src/modules/pipeline/notify");
+  const chans = (Array.isArray(channels) ? channels : [channels]) as never[];
   return notifyScored(db, {
-    push: push as never,
+    channels: chans,
     roleId: "r1",
     itemId,
     origin: origin as "realtime" | "backfill",
@@ -120,3 +122,45 @@ describe("通知判据（AD-13 唯一判据 + FR-25/26）", () => {
 function insertItem(id: string) {
   db.prepare("INSERT INTO items (id, title, created_at) VALUES (?, ?, ?)").run(id, `T-${id}`, NOW);
 }
+
+describe("多通道（epic-10：判据链零改动，发送面通道数组）", () => {
+  it("全通道未配置（空数组）→ skip 不写行（泛化「零订阅不烧首达」）", async () => {
+    insertItem("i-m1");
+    const r = await notify("i-m1", []);
+    expect(r).toBe("skipped");
+    const n = db.prepare("SELECT COUNT(*) AS n FROM notifications").get() as { n: number };
+    expect(n.n).toBe(0);
+  });
+
+  it("webpush 零订阅但 bark 可用 → 照常发送并记 pushed", async () => {
+    insertItem("i-m2");
+    const bark = fakePush("bark");
+    const r = await notify("i-m2", [fakePush("webpush"), bark]);
+    expect(r).toBe("pushed");
+    expect(bark.sends).toHaveLength(1);
+    expect(bark.sends[0].payload).toMatchObject({ body: "立即跟进" });
+    const row = db.prepare("SELECT origin FROM notifications WHERE item_id='i-m2'").get() as any;
+    expect(row.origin).toBe("pushed");
+  });
+
+  it("通道失败互不拖累：webpush 抛错、bark 照发、pushed 照记（发送即记账）", async () => {
+    insertItem("i-m3");
+    const failing = { ...fakePush("webpush"), async send() { throw new Error("webpush down"); } };
+    const bark = fakePush("bark");
+    const r = await notify("i-m3", [failing, bark]);
+    expect(r).toBe("pushed");
+    expect(bark.sends).toHaveLength(1);
+    const row = db.prepare("SELECT origin FROM notifications WHERE item_id='i-m3'").get() as any;
+    expect(row.origin).toBe("pushed");
+  });
+
+  it("多通道全达：webpush（按订阅）+ telegram 各一次", async () => {
+    insertItem("i-m4");
+    insertSubscription();
+    const wp = fakePush("webpush");
+    const tg = fakePush("telegram");
+    await notify("i-m4", [wp, tg]);
+    expect(wp.sends).toHaveLength(1); // 按订阅循环：1 订阅 1 发
+    expect(tg.sends).toHaveLength(1);
+  });
+});

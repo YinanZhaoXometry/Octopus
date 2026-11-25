@@ -9,7 +9,7 @@ import { claimNext, enqueue, runJob, type JobRow, type StageDeps } from "./jobs"
  */
 export async function tick(
   db: Db,
-  opts: { now: string; fetcher?: StageDeps["fetcher"]; embed?: StageDeps["embed"]; llm?: StageDeps["llm"]; push?: StageDeps["push"] },
+  opts: { now: string; fetcher?: StageDeps["fetcher"]; embed?: StageDeps["embed"]; llm?: StageDeps["llm"]; channels?: StageDeps["channels"] },
 ): Promise<{ action: "completed" | "idle"; jobId?: string }> {
   const minute = opts.now.slice(0, 16); // ISO 前缀 = UTC 分钟
   const { id, queued } = enqueue(db, {
@@ -39,7 +39,7 @@ export async function tick(
   for (;;) {
     const job: JobRow | undefined = claimNext(db, { now: opts.now });
     if (!job) break;
-    await runJob(db, job, opts.now, { fetcher: opts.fetcher, embed: opts.embed, llm: opts.llm, push: opts.push });
+    await runJob(db, job, opts.now, { fetcher: opts.fetcher, embed: opts.embed, llm: opts.llm, channels: opts.channels });
     logEvent({ module: "pipeline", stage: "scheduler.tick", jobId: job.id, type: job.type, action: "completed" });
     last = { action: "completed", jobId: job.id };
   }

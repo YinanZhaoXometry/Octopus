@@ -97,7 +97,7 @@ export interface StageDeps {
   fetcher?: import("../../shared/ports/fetcher").FetcherPort;
   embed?: import("../../shared/ports/embedding").EmbeddingPort | null;
   llm?: import("../../shared/ports/llm").LlmPort | null;
-  push?: import("../../shared/ports/push").PushPort | null;
+  channels?: import("../../shared/ports/push").PushPort[];
 }
 
 export async function runJob(db: Db, job: JobRow, now: string, deps: StageDeps = {}): Promise<void> {
@@ -114,7 +114,7 @@ export async function runJob(db: Db, job: JobRow, now: string, deps: StageDeps =
       }
       try {
         const { runEvaluateJob } = await import("./evaluateStage");
-        await runEvaluateJob(db, job, deps.llm, now, { push: deps.push ?? null });
+        await runEvaluateJob(db, job, deps.llm, now, { channels: deps.channels ?? [] });
         completeJob(db, job.id, now);
       } catch (e) {
         failJob(db, job.id, `评估 job 失败：${String(e).slice(0, 300)}`, now);
