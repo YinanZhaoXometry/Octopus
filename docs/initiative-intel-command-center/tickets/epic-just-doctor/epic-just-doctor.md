@@ -4,7 +4,7 @@ title: "Phase4/E12：just doctor 宿主体检"
 parent: initiative-intel-command-center
 covers: []
 after: ["epic-disk-watch"]
-refined: false
+refined: true
 risk: low
 ---
 

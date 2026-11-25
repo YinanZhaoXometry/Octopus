@@ -26,3 +26,7 @@ spec:
 # 手动立即备份一次（与 worker 每日自产 platform.backup 同一路径；DB 同目录 backups/ 保留 7 份）。
 backup:
     pnpm exec tsx scripts/backup-now.ts
+
+    # 宿主栈体检（epic-18）：daemon/:3000 监听者/盘水位/卷库完整性/备份新鲜度/env 在场逐项 ✓/⚠/✗；✗ 非零退出。诊断不修复。
+doctor:
+    bash scripts/doctor.sh

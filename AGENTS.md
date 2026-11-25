@@ -46,6 +46,7 @@ node:22-slim。
     just spec    # ALL gates（tsc --noEmit + vitest：架构测试 + 行为测试），非零即败
     just up      # docker compose app+worker 双宿主（共享 SQLite 卷；down 用 docker compose down）
     just backup  # 手动立即备份（worker 每日自产 platform.backup 同一路径；backups/ 保留 7 份）
+    just doctor  # 宿主栈体检：daemon/:3000 监听者/盘水位/卷库完整性/备份新鲜度/env 在场逐项 ✓/⚠/✗（✗ 非零退出；在 main checkout 跑——worktree 无 .env）
 
     python3.14 _bmad/method/scripts/tickets.py status   # epic board: order, after, refined, gated_by
     python3.14 _bmad/method/scripts/tickets.py next     # frontier inside epics
