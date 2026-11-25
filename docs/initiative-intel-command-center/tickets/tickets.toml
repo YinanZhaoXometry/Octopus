@@ -120,3 +120,27 @@ title = "Phase3/E9：邮件推送渠道"
 description = "nodemailer SMTP 适配器（PushPort name=email）接入通道数组；SMTP_HOST/PORT/USER/PASS/FROM/TO env 缺项即关闭；jsonTransport 测试注入。"
 covers = ["R8"]
 after = [{ epic = 14, needs = "串行执行序" }]
+
+[[epic]]
+id = 16
+slug = "epic-admin-token-guard"
+title = "Phase4/E10：ADMIN_TOKEN 写接口守卫"
+description = "spine 声明契约落地：middleware 拦写方法（POST/PATCH/DELETE），凭据=x-admin-token header 或 cookie；ADMIN_TOKEN 未配置=守卫关闭（localhost 信任模型）；/login 最小落 cookie 面；State truth+.env.example 同 commit。"
+covers = []
+after = [{ epic = 15, needs = "Phase 3 全收官基线" }]
+
+[[epic]]
+id = 17
+slug = "epic-disk-watch"
+title = "Phase4/E11：磁盘水位守望 + 容器自启"
+description = "ENOSPC 产品化：app 内 statfs(DATABASE_PATH 卷) 低水位（2GB 常量）并入顶栏警示面；compose 双服务 restart: unless-stopped（宿主重启自起）。"
+covers = ["R5"]
+after = [{ epic = 16, needs = "串行执行序（单会话）" }]
+
+[[epic]]
+id = 18
+slug = "epic-just-doctor"
+title = "Phase4/E12：just doctor 宿主体检"
+description = "Gotchas 产品化：:3000 监听者/宿主 df/daemon 活性/卷库 quick_check/备份新鲜度/null 向量/env 在场性逐项体检；致命项非零退出；纯 bash+docker exec；三文件同步。"
+covers = []
+after = [{ epic = 17, needs = "串行执行序（单会话）" }]
