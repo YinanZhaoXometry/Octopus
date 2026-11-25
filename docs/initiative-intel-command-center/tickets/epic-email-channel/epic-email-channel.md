@@ -4,7 +4,7 @@ title: "Phase3/E9：邮件推送渠道"
 parent: initiative-intel-command-center
 covers: ["R8"]
 after: ["epic-quick-action-execution"]
-refined: false
+refined: true
 risk: low
 ---
 
@@ -20,7 +20,9 @@ PRD §6.2 邮件渠道闭合：nodemailer SMTP 适配器（PushPort name="email"
 
 ## Done when
 
-- [ ] （refine 时落档）
+- [ ] SMTP 适配器（name=email，jsonTransport 测试注入）：html+text 双体、深链；env 缺项工厂 null。
+- [ ] notify 通道数组零改动接入（email 出现即参与发送）；State truth 六 env 登记（④闭环绿）。
+- [ ] `just spec` 全绿。
 
 ## Boundaries
 
@@ -29,4 +31,6 @@ PRD §6.2 邮件渠道闭合：nodemailer SMTP 适配器（PushPort name="email"
 
 ## Notes
 
-- owner 授权自主推进（第三批）。requirements 于 refine 时落档。
+- owner 授权自主推进（第三批）。
+- refine 走 nz 工程链（2026-11-25，自主模式）：nodemailer 依赖；SMTP_PORT 默认 465（secure）/587（secure=false 简化：PORT=465 才 secure）；收件单 TO。
+- spec — `../../../../.scratch/phase-3-v2/epic-3-email-channel/spec.md`
