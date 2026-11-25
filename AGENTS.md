@@ -133,6 +133,13 @@ Remote: `github.com/YinanZhaoXometry/octopus`（private），2026-11-24 登记
 ## Gotchas
 New entries land here, dated: **<symptom>** (<date>): <root cause>. <imperative rule.>
 
+- **ENOSPC 后 daemon/VM 全线 `input/output error`——colima stop+start 即愈，但先抢数据** (2026-11-25):
+  磁盘满把 containerd 内容库与 VM 根 FS 元数据打伤（`docker image ls`/`system df`
+  枚举即 blob I/O error，`colima exec` 连 bash 都起不来）。`colima stop`（争取干净
+  落盘）+ `colima start`（ext4 journal 重放）自愈，卷数据零损——**重启前先抢库**：
+  `docker run --rm -v octopus_octopus-data:/vol:ro -v "$PWD/data:/out" node:22-slim
+  sh -c 'cp /vol/octopus.db /vol/octopus.db-wal /vol/octopus.db-shm /out/'`——
+  三件套缺一不可（容器崩死没 checkpoint，单拷主文件=部分快照，同金标 Gotcha 之训）。
 - **金标标注对生产库要先停栈再取库** (2026-11-25): `docker cp` 活库主文件不带 WAL=部分快照
   （评估行会缺）。流程：`docker compose stop`（优雅停=checkpoint）→ `docker run --rm
   -v octopus_octopus-data:/vol -v "$PWD/data:/out" octopus-app cp /vol/octopus.db /out/vol.db`
