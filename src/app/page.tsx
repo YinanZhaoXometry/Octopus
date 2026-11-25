@@ -278,7 +278,7 @@ export default function CommandDeck() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-4xl p-6" aria-busy="true">
+      <main className="mx-auto max-w-4xl p-4 md:p-6" aria-busy="true">
         <div className="mb-4 h-8 animate-pulse rounded bg-muted" />
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="mb-3 h-24 animate-pulse rounded-md border bg-muted/50" />
@@ -289,7 +289,7 @@ export default function CommandDeck() {
 
   if (roles.length === 0) {
     return (
-      <main className="mx-auto max-w-4xl p-6">
+      <main className="mx-auto max-w-4xl p-4 md:p-6">
         <h1 className="text-xl font-semibold">个人情报指挥中心</h1>
         <p className="text-muted-foreground mt-2 text-sm">尚无幕僚。幕僚按你的战线并行评估情报——先建第一条战线。</p>
         <a href="/roles" className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">
@@ -300,7 +300,7 @@ export default function CommandDeck() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl p-6">
+    <main className="mx-auto max-w-4xl p-4 md:p-6">
       {/* 顶栏：战区 Tab 行 + 摘要 + 警示 */}
       <div className="bg-background sticky top-0 z-10 -mx-6 mb-4 border-b px-6 pt-4 pb-2">
         <div className="flex items-center gap-1 overflow-x-auto">

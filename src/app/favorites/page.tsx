@@ -63,7 +63,7 @@ export default function FavoritesPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl p-6">
+    <main className="mx-auto max-w-4xl p-4 md:p-6">
       <div className="mb-4">
         <h1 className="text-xl font-semibold">灵感库</h1>
         <p className="text-muted-foreground mt-1 text-sm">收藏的情报都在这里——带判断与标签的行动种子（epic-12 结构化）。</p>
@@ -92,6 +92,7 @@ export default function FavoritesPage() {
       ) : visible.length === 0 ? (
         <p className="text-muted-foreground text-sm">该标签下暂无收藏。</p>
       ) : (
+        <div className="overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
@@ -151,6 +152,7 @@ export default function FavoritesPage() {
             ))}
           </TableBody>
         </Table>
+        </div>
       )}
     </main>
   );

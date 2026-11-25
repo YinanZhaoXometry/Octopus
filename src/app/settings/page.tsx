@@ -50,7 +50,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl p-6">
+    <main className="mx-auto max-w-4xl p-4 md:p-6">
       <h1 className="text-xl font-semibold">设置</h1>
       <div className="mt-6 space-y-6">
         <div className="space-y-2">

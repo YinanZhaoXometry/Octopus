@@ -61,7 +61,7 @@ const emptyDraft: Draft = {
 export default function RolesPage() {
   // useSearchParams 需 Suspense 边界（Next 静态预渲染约束）
   return (
-    <Suspense fallback={<main className="mx-auto max-w-4xl p-6" aria-busy="true"><div className="h-8 animate-pulse rounded bg-muted" /></main>}>
+    <Suspense fallback={<main className="mx-auto max-w-4xl p-4 md:p-6" aria-busy="true"><div className="h-8 animate-pulse rounded bg-muted" /></main>}>
       <RolesInner />
     </Suspense>
   );
@@ -217,7 +217,7 @@ function RolesInner() {
   const archived = roles.filter((r) => !r.isActive);
 
   return (
-    <main className="mx-auto max-w-4xl p-6">
+    <main className="mx-auto max-w-4xl p-4 md:p-6">
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-xl font-semibold">幕僚（角色）</h1>
         <Button
@@ -321,7 +321,7 @@ function RolesInner() {
           if (!o) setWhitebox(null);
         }}
       >
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-[calc(100vw-2rem)] md:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
               白盒{whitebox?.id ? "编辑" : "草稿"}——{whitebox?.name}

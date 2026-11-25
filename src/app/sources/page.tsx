@@ -95,7 +95,7 @@ export default function SourcesPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl p-6">
+    <main className="mx-auto max-w-4xl p-4 md:p-6">
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-xl font-semibold">信息源管理</h1>
         <Button onClick={() => setCreating(true)}>添加源</Button>
