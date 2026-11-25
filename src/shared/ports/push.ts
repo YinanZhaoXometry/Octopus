@@ -3,7 +3,7 @@
  * （Bark/Telegram 同形状适配器；name 供通知面区分 webpush 的按订阅循环语义）。
  */
 export interface PushPort {
-  name: "webpush" | "bark" | "telegram";
+  name: "webpush" | "bark" | "telegram" | "email";
   send(
     target: string,
     payload: { title: string; body: string; url: string },

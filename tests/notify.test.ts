@@ -209,3 +209,13 @@ describe("阈值按战区差异化（epic-11：行内 COALESCE(score_threshold,4
     expect(bark3.sends).toHaveLength(0);
   });
 });
+
+describe("邮件通道接入（epic-15：直发通道语义同 bark/telegram）", () => {
+  it("email 通道在场（webpush 零订阅）→ 照发并记 pushed", async () => {
+    insertItem("i-e1");
+    const email = fakePush("email" as "webpush");
+    const r = await notify("i-e1", [fakePush("webpush"), email]);
+    expect(r).toBe("pushed");
+    expect(email.sends).toHaveLength(1);
+  });
+});

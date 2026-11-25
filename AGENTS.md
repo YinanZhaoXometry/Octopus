@@ -123,6 +123,7 @@ Boolean env parse: only the exact string `true` counts as on.
 | `PUBLIC_BASE_URL` | `src/modules/pipeline/notify.ts` | 推送深链基地址（点击通知打开的 origin）。缺省 http://localhost:3000。 |
 | `BARK_URL` | `src/shared/ports/push/bark.ts` | Bark 推送端点（含 key，epic-10）；缺省=通道关闭。 |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | `src/shared/ports/push/telegram.ts` | Telegram Bot 推送（epic-10）；两者都配才启用。 |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` / `SMTP_TO` | `src/shared/ports/push/email.ts` | 邮件推送（epic-15）：HOST/FROM/TO 三必需，缺一通道关闭；PORT 默认 465（secure）。 |
 | `TELEGRAM_API_BASE` | `src/shared/ports/push/telegram.ts` | Telegram API 基址（测试钩子，生产勿填）。缺省 https://api.telegram.org。 |
 | `TRUSTED_FETCH_HOSTS` | `src/shared/ports/fetcher/http.ts`（isTrusted） | 自托管源信任名单（epic-8）：逗号分隔 host:port **精确匹配**豁免 AD-8 私网判定（robots/UA/超时照旧，名单外 fail-closed）。缺省空=零豁免。 |
 

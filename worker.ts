@@ -10,6 +10,7 @@ import { createOpenAILlm } from "./src/shared/ports/llm/deepseek";
 import { createWebPush } from "./src/shared/ports/push/webpush";
 import { createBarkPush } from "./src/shared/ports/push/bark";
 import { createTelegramPush } from "./src/shared/ports/push/telegram";
+import { createEmailPush } from "./src/shared/ports/push/email";
 
 // worker 服务入口（spine Structural Seed）：node-cron 每分钟 tick。
 // 同镜像换入口（compose 里 command 与 app 不同）；DB 由 DATABASE_PATH 指向共享卷。
@@ -17,7 +18,7 @@ const db = openDb(defaultDbPath(), { allowExtension: true }); // sqlite-vec（�
 runMigrations(db);
 const embed = createOpenAIEmbedding(); // 无 key → null（聚合降级 1:1）
 const llm = createOpenAILlm(); // 无 key → null（评估 job 显式失败，FR-9 同款明确性）
-const channels = [createWebPush(), createBarkPush(), createTelegramPush()].filter(
+const channels = [createWebPush(), createBarkPush(), createTelegramPush(), createEmailPush()].filter(
   Boolean,
 ) as import("./src/shared/ports/push").PushPort[]; // 通道数组（epic-10）：配啥推啥，全缺=通知关闭
 if (embed) ensureVec(db);

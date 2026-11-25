@@ -4,9 +4,9 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done 2026-11-25
 
-- [ ] nodemailer 依赖 + email 适配器（name=email；缺 HOST/FROM/TO → null）
-- [ ] jsonTransport fixture：mail 形状断言（from/to/subject/text/html 深链）
-- [ ] worker 通道数组接入；State truth 六 env（④闭环绿）
-- [ ] `just spec` 全绿
+- [x] nodemailer 依赖 + email 适配器（name=email；缺 HOST/FROM/TO → null）
+- [x] jsonTransport fixture：mail 形状断言（from/to/subject/text/html 深链）
+- [x] worker 通道数组接入；State truth 六 env（④闭环绿）
+- [x] `just spec` 全绿
