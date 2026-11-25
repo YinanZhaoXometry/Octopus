@@ -4,7 +4,7 @@ title: "Phase4/E11：磁盘水位守望 + 容器自启"
 parent: initiative-intel-command-center
 covers: ["R5"]
 after: ["epic-admin-token-guard"]
-refined: false
+refined: true
 risk: low
 ---
 

@@ -4,6 +4,7 @@
 services:
   app:
     build: .
+    restart: unless-stopped # epic-17：宿主重启栈自起；显式 compose stop 仍保持停止
     ports:
       - "3000:3000"
     environment:
@@ -17,6 +18,7 @@ services:
 
   worker:
     build: .
+    restart: unless-stopped # epic-17：同 app
     environment:
       DATABASE_PATH: /data/octopus.db
     env_file:

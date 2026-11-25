@@ -19,6 +19,7 @@ interface Counts {
   theaters: Record<string, { highUnread: number }>;
   sourceUnhealthy: number;
   budgetPaused: boolean;
+  diskLow?: boolean;
   generatedAt: string;
 }
 interface CardRow {
@@ -379,6 +380,9 @@ export default function CommandDeck() {
           </span>
           {counts?.budgetPaused && (
             <span className="font-medium text-[#E5B567]">评估暂停：日预算触顶，次日 00:00 自动恢复</span>
+          )}
+          {counts?.diskLow && (
+            <span className="font-medium text-destructive">磁盘水位低：数据库所在卷可用空间不足 2GB，请清理后重启栈</span>
           )}
         </div>
       </div>
