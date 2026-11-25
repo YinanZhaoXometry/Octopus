@@ -4,7 +4,7 @@ title: "Phase3/E8：自定义快捷操作执行"
 parent: initiative-intel-command-center
 covers: ["R2"]
 after: ["epic-pwa-mobile"]
-refined: false
+refined: true
 risk: medium
 ---
 
@@ -20,7 +20,9 @@ FR-6 v2 闭合（「自定义快捷操作 v2 才执行」）：quick_action_resu
 
 ## Done when
 
-- [ ] （refine 时落档）
+- [ ] 迁移 0010：quick_action_results（UK item+role+action，幂等）。
+- [ ] 执行面：结果即缓存（二次执行零 LLM）、usage caller=meta 带 role_id、无 LLM 明确报错、writer 断言 ② 绿（roles 域新表）。
+- [ ] 卡片 chips 可点执行 + 结果内联展开 + 「存收藏备注」（PATCH favorites 打通 epic-12）；`just spec` 全绿。
 
 ## Boundaries
 
@@ -29,4 +31,6 @@ FR-6 v2 闭合（「自定义快捷操作 v2 才执行」）：quick_action_resu
 
 ## Notes
 
-- owner 授权自主推进（第三批）。requirements 于 refine 时落档。
+- owner 授权自主推进（第三批）。
+- refine 走 nz 工程链（2026-11-25，自主模式）：同步 LLM（chief 先例，无超时 job 化）；结果表自身即缓存（无回执）；输出自由文本（无 Zod——非结构化产物）；无 LLM_API_KEY → 503 同 chief。
+- spec — `../../../../.scratch/phase-3-v2/epic-2-quick-action-execution/spec.md`
