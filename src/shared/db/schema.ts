@@ -238,6 +238,8 @@ export const readState = sqliteTable(
 export const favorites = sqliteTable("favorites", {
   itemId: text("item_id").primaryKey(),
   createdAt: text("created_at").notNull(),
+    note: text("note"), // 一句话为什么收藏（epic-12）
+    tags: text("tags"), // JSON 字符串数组（epic-12）
 });
 
 /** 用户偏好（AD-5）：免打扰窗口（epic-5）、上次战区等 key-value。 */

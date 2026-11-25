@@ -44,6 +44,18 @@ export function unFavorite(db: Db, itemId: string): void {
   db.prepare("DELETE FROM favorites WHERE item_id = ?").run(itemId);
 }
 
+/** 结构化整理（epic-12）：note 一句话判断 + tags 标签（JSON 数组字符串）。未收藏 itemId 不建行。 */
+export function setFavoriteMeta(db: Db, itemId: string, note: string, tags: string[]): boolean {
+  const exists = db.prepare("SELECT 1 FROM favorites WHERE item_id = ?").get(itemId);
+  if (!exists) return false;
+  db.prepare("UPDATE favorites SET note = ?, tags = ? WHERE item_id = ?").run(
+    note.trim() || null,
+    tags.length > 0 ? JSON.stringify(tags) : null,
+    itemId,
+  );
+  return true;
+}
+
 export interface DeckCardRow {
   id: string;
   title: string;

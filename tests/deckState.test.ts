@@ -121,3 +121,24 @@ describe("阈值差异化（epic-11：counts/cards 按战区阈值归段）", ()
     expect(cards.n).toBe(6);
   });
 });
+
+describe("setFavoriteMeta 结构化（epic-12：note/tags，command 写者域）", () => {
+  it("写读回环：note/tags 落列；空值清列；未收藏 itemId 返回 false 且不建行", async () => {
+    db.prepare("INSERT INTO items (id, title, created_at) VALUES ('f1', 'T', ?)").run(NOW);
+    const { toggleFavorite, setFavoriteMeta } = await import("../src/modules/command/deckState");
+    toggleFavorite(db, "f1", NOW); // 先收藏
+    expect(setFavoriteMeta(db, "f1", "值得深挖的仓库", ["ai", "tools"])).toBe(true);
+    const row = db.prepare("SELECT note, tags FROM favorites WHERE item_id = 'f1'").get() as { note: string; tags: string };
+    expect(row.note).toBe("值得深挖的仓库");
+    expect(JSON.parse(row.tags)).toEqual(["ai", "tools"]);
+    // 清值：空串/空数组 → NULL
+    setFavoriteMeta(db, "f1", "  ", []);
+    const cleared = db.prepare("SELECT note, tags FROM favorites WHERE item_id = 'f1'").get() as { note: string | null; tags: string | null };
+    expect(cleared.note).toBeNull();
+    expect(cleared.tags).toBeNull();
+    // 未收藏 itemId：false 且不建行
+    expect(setFavoriteMeta(db, "ghost", "x", ["y"])).toBe(false);
+    const n = db.prepare("SELECT COUNT(*) AS n FROM favorites").get() as { n: number };
+    expect(n.n).toBe(1);
+  });
+});

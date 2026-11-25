@@ -4,9 +4,9 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done 2026-11-25
 
-- [ ] 迁移 0008（note/tags 可空列，幂等）
-- [ ] setFavoriteMeta（command 写者域）+ PATCH /api/favorites + GET 透传
-- [ ] 灵感库页：备注/标签展示 + 内联编辑 + 标签筛选 chips
-- [ ] toggleFavorite 既有语义零回归；`just spec` 全绿
+- [x] 迁移 0008（note/tags 可空列，幂等）
+- [x] setFavoriteMeta（command 写者域）+ PATCH /api/favorites + GET 透传
+- [x] 灵感库页：备注/标签展示 + 内联编辑 + 标签筛选 chips
+- [x] toggleFavorite 既有语义零回归；`just spec` 全绿
