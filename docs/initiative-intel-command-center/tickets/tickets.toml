@@ -72,3 +72,27 @@ title = "Phase2/E3：评估校准工具包"
 description = "golden-scan 升级为完整标注工作流：按幕僚抽样 30~50 条（覆盖分数段）→ 键盘逐条标注（该推/不该推）→ 门槛扫描报告（score≥4 精确率/召回率）→ 阈值建议输出（OQ-8：score≥4 的 4 应是标出来的而非拍的）。标注本身挂 owner；151 条真实评分 0 高优的校准刚需。"
 covers = ["R7"]
 after = [{ epic = 8, needs = "多源数据让分布更有意义（串行执行序）" }]
+
+[[epic]]
+id = 10
+slug = "epic-multichannel-push"
+title = "Phase2/E4：多推送渠道（Bark+Telegram）"
+description = "Bark 与 Telegram Bot 适配器接 AD-3 端口多渠道位；AD-13 判据链零改动——「零订阅不烧首达」泛化为「零通道不烧首达」，发送面通道数组（webpush 按订阅循环、Bark/Telegram 各一次），通道失败互不拖累、发送即记账原样；env 四项闭环登记。"
+covers = ["R8"]
+after = [{ epic = 9, needs = "校准工具就位（有高优可推的真实运行）" }]
+
+[[epic]]
+id = 11
+slug = "epic-role-score-threshold"
+title = "Phase2/E5：阈值按战区差异化机制"
+description = "roles.score_threshold 可空列（NULL=全局 4）；高优判据三处（notify/deckState counts/cards）统一 COALESCE(role.score_threshold,4)；白盒抽屉字段与校验。具体数值策略等 golden scan 数据（Q1），机制先行为数值无关。"
+covers = ["R7"]
+after = [{ epic = 10, needs = "通知判据链基线（阈值改动落在稳定判据上）" }]
+
+[[epic]]
+id = 12
+slug = "epic-inspiration-structure"
+title = "Phase2/E6：灵感库结构化（note+tags）"
+description = "favorites 加 note/tags 列（迁移）；灵感库页内联编辑备注与标签、标签筛选——收藏即行动闭环最小种子的 v2 形态（PRD §6.2）。"
+covers = ["R2"]
+after = [{ epic = 11, needs = "串行执行序（单会话）" }]
