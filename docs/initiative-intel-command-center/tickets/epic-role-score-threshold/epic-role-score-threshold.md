@@ -4,7 +4,7 @@ title: "Phase2/E5：阈值按战区差异化机制"
 parent: initiative-intel-command-center
 covers: ["R7"]
 after: ["epic-multichannel-push"]
-refined: false
+refined: true
 risk: medium
 ---
 
@@ -20,7 +20,9 @@ roles 加可空列 score_threshold（NULL=全局默认 4）；高优判据三处
 
 ## Done when
 
-- [ ] （refine 时落档）
+- [ ] 迁移 0007：roles.score_threshold 可空列（幂等重放）。
+- [ ] 判据三处统一 COALESCE(threshold,4)：notify / counts.highUnread / cards 构成裁决——阈值差异化断言（A 战区 5、B 战区 3 时各自归段正确）。
+- [ ] 白盒抽屉字段（2~5 校验、空=全局 4）；roles API 读写透传；`just spec` 全绿。
 
 ## Boundaries
 
@@ -29,4 +31,6 @@ roles 加可空列 score_threshold（NULL=全局默认 4）；高优判据三处
 
 ## Notes
 
-- owner 授权自主推进（第二批）。requirements 于 refine 时落档。
+- owner 授权自主推进（第二批）。
+- refine 走 nz 工程链（2026-11-25，自主模式）：列可空 NULL=全局 4（不写死默认值，golden scan 后的全局策略调整不迁移）；白盒抽屉 UI 加一行数字输入。
+- spec — `../../../../.scratch/phase-2-v2/epic-5-role-score-threshold/spec.md`
