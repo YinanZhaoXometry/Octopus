@@ -48,18 +48,19 @@ export async function notifyScored(
     now: string;
   },
 ): Promise<NotifyOutcome> {
-  // 判据 1：仅 realtime（FR-14 backfill 不推送）
-  if (deps.origin !== "realtime" || deps.score < 4) return "skipped";
+  // 判据 1a：仅 realtime（FR-14 backfill 不推送）
+  if (deps.origin !== "realtime") return "skipped";
+  // 判据 3 前置（epic-11）：阈值按战区——行内 COALESCE(score_threshold,4)，判据 1b 用它
+  const role = db
+    .prepare("SELECT name, COALESCE(score_threshold, 4) AS threshold FROM roles WHERE id = ? AND is_active = 1")
+    .get(deps.roleId) as { name: string; threshold: number } | undefined;
+  if (!role) return "skipped";
+  if (deps.score < role.threshold) return "skipped";
   // 判据 2：首达唯一（notifications UK =「已推」唯一判据）
   const sent = db
     .prepare("SELECT origin FROM notifications WHERE item_id = ? AND role_id = ?")
     .get(deps.itemId, deps.roleId);
   if (sent) return "already";
-  // 判据 3：幕僚仍活跃（归档中放弃）
-  const role = db.prepare("SELECT name FROM roles WHERE id = ? AND is_active = 1").get(deps.roleId) as
-    | { name: string }
-    | undefined;
-  if (!role) return "skipped";
   // 全通道未配置（webpush/bark/telegram 皆缺）：只记日志，不写行——恢复后仅对新评估生效
   if (deps.channels.length === 0) {
     logEvent({

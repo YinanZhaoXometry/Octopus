@@ -20,7 +20,15 @@ export interface RoleDraft extends RoleFields {
   promptOverridden?: boolean;
   compiledSystemPrompt?: string;
   quickActions?: unknown;
+  scoreThreshold?: number | null; // epic-11：可空=全局 4；2~5
   now: string;
+}
+
+/** epic-11：阈值校验——null/undefined=全局 4；2~5 整数；越界抛错（路由转 400）。 */
+export function validateScoreThreshold(v: number | null | undefined): number | null {
+  if (v === null || v === undefined) return null;
+  if (!Number.isInteger(v) || v < 2 || v > 5) throw new Error("score_threshold 越界：2~5 整数或空（空=全局 4）");
+  return v;
 }
 
 function freeHotkey(db: Db): number | null {
@@ -42,13 +50,14 @@ export function saveRole(db: Db, draft: RoleDraft): string {
   const prompt = overridden && draft.compiledSystemPrompt ? draft.compiledSystemPrompt : compilePrompt(draft);
   const version = promptVersion(prompt);
   const quick = draft.quickActions === undefined ? null : JSON.stringify(draft.quickActions);
+  const threshold = validateScoreThreshold(draft.scoreThreshold);
 
   if (draft.id) {
     const cur = db.prepare("SELECT hotkey FROM roles WHERE id = ?").get(draft.id) as { hotkey: number | null } | undefined;
     if (!cur) throw new Error(`幕僚不存在：${draft.id}`);
     db.prepare(
       `UPDATE roles SET name=?, goal=?, inclusion_rules=?, noise_rules=?, noise_keywords=?, report_format=?,
-       quick_actions=?, compiled_system_prompt=?, prompt_overridden=?, prompt_version=?, updated_at=? WHERE id=?`,
+       quick_actions=?, compiled_system_prompt=?, prompt_overridden=?, prompt_version=?, score_threshold=?, updated_at=? WHERE id=?`,
     ).run(
       draft.name,
       draft.goal,
@@ -60,6 +69,7 @@ export function saveRole(db: Db, draft: RoleDraft): string {
       prompt,
       overridden ? 1 : 0,
       version,
+      threshold,
       draft.now,
       draft.id,
     );
@@ -70,8 +80,8 @@ export function saveRole(db: Db, draft: RoleDraft): string {
   const hotkey = freeHotkey(db);
   db.prepare(
     `INSERT INTO roles (id, name, goal, inclusion_rules, noise_rules, noise_keywords, report_format,
-     quick_actions, compiled_system_prompt, prompt_overridden, prompt_version, hotkey, is_active, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+     quick_actions, compiled_system_prompt, prompt_overridden, prompt_version, hotkey, score_threshold, is_active, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
   ).run(
     id,
     draft.name,
@@ -85,6 +95,7 @@ export function saveRole(db: Db, draft: RoleDraft): string {
     overridden ? 1 : 0,
     version,
     hotkey,
+    threshold,
     draft.now,
     draft.now,
   );
@@ -119,6 +130,7 @@ export interface RoleRow {
   noiseKeywords: string;
   reportFormat: string;
   quickActions: unknown;
+  scoreThreshold: number | null;
 }
 
 export function listRoles(db: Db, opts: { activeOnly?: boolean } = {}): RoleRow[] {
@@ -141,5 +153,6 @@ export function listRoles(db: Db, opts: { activeOnly?: boolean } = {}): RoleRow[
     noiseKeywords: (r.noise_keywords as string) ?? "",
     reportFormat: (r.report_format as string) ?? "",
     quickActions: r.quick_actions ? JSON.parse(r.quick_actions as string) : null,
+    scoreThreshold: (r.score_threshold as number | null) ?? null,
   }));
 }

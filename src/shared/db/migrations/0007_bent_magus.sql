@@ -1,0 +1,1 @@
+ALTER TABLE `roles` ADD `score_threshold` integer;

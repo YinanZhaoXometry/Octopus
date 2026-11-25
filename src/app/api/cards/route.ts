@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { openDb, defaultDbPath } from "@/shared/db/connection";
-import { getCards } from "@/modules/command/deckState";
+import { getCards, getRoleThreshold } from "@/modules/command/deckState";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   if (!roleId) return NextResponse.json({ error: "roleId 必填" }, { status: 400 });
   const d = openDb(defaultDbPath());
   try {
-    return NextResponse.json({ cards: getCards(d, roleId) });
+    return NextResponse.json({ cards: getCards(d, roleId), threshold: getRoleThreshold(d, roleId) });
   } finally {
     d.close();
   }

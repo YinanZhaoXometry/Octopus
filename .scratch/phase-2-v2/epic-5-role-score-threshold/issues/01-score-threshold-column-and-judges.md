@@ -4,10 +4,10 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done 2026-11-25
 
-- [ ] 迁移 0007（roles.score_threshold INTEGER 可空，幂等）
-- [ ] notify：阈值读 role 行 COALESCE——threshold=3 时 score3 推送、threshold=5 时 score4 不推
-- [ ] deckState：counts.highUnread 与 cards 分段按各战区阈值归段（A=5/B=3/C=NULL 断言）
-- [ ] roles API + 白盒抽屉：2~5 校验、空=全局 4、越界 400
-- [ ] 既有构成裁决/判据断言零回归；`just spec` 全绿
+- [x] 迁移 0007（roles.score_threshold INTEGER 可空，幂等）
+- [x] notify：阈值读 role 行 COALESCE——threshold=3 时 score3 推送、threshold=5 时 score4 不推
+- [x] deckState：counts.highUnread 与 cards 分段按各战区阈值归段（A=5/B=3/C=NULL 断言）
+- [x] roles API + 白盒抽屉：2~5 校验、空=全局 4、越界 400
+- [x] 既有构成裁决/判据断言零回归；`just spec` 全绿

@@ -25,11 +25,13 @@ interface Draft {
   noise_keywords: string; // 换行分隔
   report_format: string;
   quick_actions: string; // 逗号分隔
+  score_threshold: string; // 空串=全局 4（epic-11）
   prompt_overridden: boolean;
   compiled_system_prompt: string;
 }
 
 interface RoleRow {
+  scoreThreshold: number | null;
   id: string;
   name: string;
   goal: string;
@@ -51,6 +53,7 @@ const emptyDraft: Draft = {
   noise_keywords: "",
   report_format: "",
   quick_actions: "",
+  score_threshold: "",
   prompt_overridden: false,
   compiled_system_prompt: "",
 };
@@ -162,6 +165,7 @@ function RolesInner() {
       noise_rules: row.noiseRules,
       noise_keywords: row.noiseKeywords,
       report_format: row.reportFormat,
+      score_threshold: row.scoreThreshold === null || row.scoreThreshold === undefined ? "" : String(row.scoreThreshold),
       quick_actions: "",
       prompt_overridden: row.promptOverridden,
       compiled_system_prompt: "",
@@ -373,6 +377,14 @@ function RolesInner() {
                 <Input
                   value={whitebox?.quick_actions ?? ""}
                   onChange={(e) => setWhitebox((w) => (w ? { ...w, quick_actions: e.target.value } : w))}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>高优阈值（2~5，留空=全局 4）</Label>
+                <Input
+                  type="number" min={2} max={5}
+                  value={whitebox?.score_threshold ?? ""}
+                  onChange={(e) => setWhitebox((w) => (w ? { ...w, score_threshold: e.target.value } : w))}
                 />
               </div>
             </div>

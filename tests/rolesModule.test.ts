@@ -110,3 +110,17 @@ describe("幕僚生命周期（FR-8/10/11 + R1 热键）", async () => {
     expect(row.prompt_version).toHaveLength(10);
   });
 });
+
+describe("score_threshold 校验与透传（epic-11）", () => {
+  it("saveRole：2~5 透传、null 存 NULL、越界抛错", async () => {
+    const { saveRole, listRoles } = await import("../src/modules/roles/service");
+    const base = { name: "A", goal: "g", inclusionRules: "", noiseRules: "", noiseKeywords: "", reportFormat: "", now: NOW } as const;
+    saveRole(db, { ...base, scoreThreshold: 3 });
+    saveRole(db, { ...base, name: "B", scoreThreshold: null });
+    expect(listRoles(db).find((r) => r.name === "A")?.scoreThreshold).toBe(3);
+    expect(listRoles(db).find((r) => r.name === "B")?.scoreThreshold).toBeNull();
+    for (const bad of [1, 6, 2.5]) {
+      expect(() => saveRole(db, { ...base, name: `X${bad}`, scoreThreshold: bad })).toThrow(/2~5/);
+    }
+  });
+});

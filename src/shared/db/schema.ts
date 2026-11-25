@@ -161,6 +161,7 @@ export const roles = sqliteTable(
     promptOverridden: integer("prompt_overridden", { mode: "boolean" }).notNull().default(false),
     promptVersion: text("prompt_version").notNull(),
     hotkey: integer("hotkey"),
+    scoreThreshold: integer("score_threshold"), // 可空 NULL=全局 4（epic-11：阈值按战区差异化，OQ-6）
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),

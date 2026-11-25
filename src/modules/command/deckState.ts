@@ -94,23 +94,33 @@ export function getCards(db: Db, roleId: string): DeckCardRow[] {
   });
 }
 
-/** AD-15 计数端点真值：scored∧≥4∧非归档∧无 read_state 行；预算/源健康随行。 */
+/** 战区高优阈值（epic-11）：NULL=全局 4。 */
+export function getRoleThreshold(db: Db, roleId: string): number {
+  const row = db
+    .prepare("SELECT COALESCE(score_threshold, 4) AS threshold FROM roles WHERE id = ?")
+    .get(roleId) as { threshold: number } | undefined;
+  return row?.threshold ?? 4;
+}
+
+/** AD-15 计数端点真值：scored∧≥阈值∧非归档∧无 read_state 行；预算/源健康随行。 */
 export function deckCounts(db: Db, now: string): {
   theaters: Record<string, { highUnread: number }>;
   sourceUnhealthy: number;
   budgetPaused: boolean;
 } {
-  const roles = db.prepare("SELECT id FROM roles WHERE is_active = 1").all() as Array<{ id: string }>;
+  const roles = db
+    .prepare("SELECT id, COALESCE(score_threshold, 4) AS threshold FROM roles WHERE is_active = 1")
+    .all() as Array<{ id: string; threshold: number }>;
   const theaters: Record<string, { highUnread: number }> = {};
   for (const r of roles) {
     const row = db
       .prepare(
         `SELECT COUNT(*) AS n FROM evaluations e
          JOIN items i ON i.id = e.item_id
-         WHERE e.role_id = ? AND e.state = 'scored' AND e.score >= 4 AND i.archived_on_arrival = 0
+         WHERE e.role_id = ? AND e.state = 'scored' AND e.score >= ? AND i.archived_on_arrival = 0
            AND NOT EXISTS (SELECT 1 FROM read_state rs WHERE rs.item_id = e.item_id AND rs.role_id = e.role_id)`,
       )
-      .get(r.id) as { n: number };
+      .get(r.id, r.threshold) as { n: number };
     theaters[r.id] = { highUnread: row.n };
   }
   const sourceUnhealthy = (

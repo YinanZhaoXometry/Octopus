@@ -40,6 +40,7 @@ export default function CommandDeck() {
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [cardsByRole, setCardsByRole] = useState<Record<string, CardRow[]>>({});
+  const [threshold, setThreshold] = useState(4); // 战区高优阈值（epic-11，全局默认 4）
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [snoozedIds, setSnoozedIds] = useState<Set<string>>(new Set());
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
@@ -56,8 +57,9 @@ export default function CommandDeck() {
 
   const fetchCards = useCallback(async (roleId: string) => {
     const res = await fetch(`/api/cards?roleId=${roleId}`);
-    const json = (await res.json()) as { cards: CardRow[] };
+    const json = (await res.json()) as { cards: CardRow[]; threshold: number };
     setCardsByRole((prev) => ({ ...prev, [roleId]: json.cards }));
+    setThreshold(json.threshold ?? 4);
     // 服务端状态 → 本地视图态
     setReadIds((prev) => {
       const next = new Set(prev);
@@ -87,7 +89,7 @@ export default function CommandDeck() {
       void fetchCards(id);
       // FR-3：进入战区即清零——高优未读批量转已读（落库）
       const rows = cardsByRole[id] ?? [];
-      const unread = rows.filter((c) => c.state === "scored" && (c.score ?? 0) >= 4 && !readIds.has(c.id));
+      const unread = rows.filter((c) => c.state === "scored" && (c.score ?? 0) >= threshold && !readIds.has(c.id));
       if (unread.length > 0) {
         setReadIds((prev) => new Set([...prev, ...unread.map((c) => c.id)]));
         for (const c of unread) {
@@ -182,8 +184,8 @@ export default function CommandDeck() {
   }, [cardsByRole, activeId]);
   const cardRows = useMemo(() => cardsByRole[activeId ?? ""] ?? [], [cardsByRole, activeId]);
   const sections = useMemo(
-    () => orderCards(cards, { readIds, snoozedIds }),
-    [cards, readIds, snoozedIds],
+    () => orderCards(cards, { readIds, snoozedIds, threshold }),
+    [cards, readIds, snoozedIds, threshold],
   );
   const flat = useMemo(
     () => [...sections.highUnread, ...sections.highRead, ...(lowOpen ? sections.low : []), ...sections.failed],
@@ -359,6 +361,7 @@ export default function CommandDeck() {
             focused={flat[focusedIdx]?.id === c.id}
             favorite={favorites.has(c.id)}
             highlight={highlightId.current === c.id}
+            threshold={threshold}
             noiseHref={noiseHref}
             onOpen={() => {
               const url = rowOf(c.id)?.sources.find((s) => s.url !== "#")?.url;
@@ -391,6 +394,7 @@ export default function CommandDeck() {
                   focused={flat[focusedIdx]?.id === c.id}
                   favorite={favorites.has(c.id)}
                   highlight={false}
+                  threshold={threshold}
                   noiseHref={noiseHref}
                   onOpen={() => {
                     const url = rowOf(c.id)?.sources.find((s) => s.url !== "#")?.url;
@@ -484,12 +488,13 @@ function CardView(props: {
   focused: boolean;
   favorite: boolean;
   highlight: boolean;
+  threshold: number;
   noiseHref: string;
   onOpen: () => void;
   onFavorite: () => void;
   onSnooze: () => void;
 }) {
-  const { card, row, muted, focused, favorite, highlight } = props;
+  const { card, row, muted, focused, favorite, highlight, threshold } = props;
   return (
     <article
       className={`group rounded-md border p-4 ${muted ? "opacity-60" : ""} ${
@@ -502,7 +507,7 @@ function CardView(props: {
         ) : (
           <span
             className={`mt-0.5 rounded px-1.5 py-0.5 font-mono text-xs font-semibold ${
-              card.score >= 4 ? "bg-[#4CC38A]/15 text-[#4CC38A]" : "bg-muted text-muted-foreground"
+              (card.score ?? 0) >= threshold ? "bg-[#4CC38A]/15 text-[#4CC38A]" : "bg-muted text-muted-foreground"
             }`}
           >
             {card.score}

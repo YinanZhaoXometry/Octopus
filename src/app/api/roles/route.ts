@@ -48,6 +48,13 @@ export async function POST(req: Request) {
   const b = (await req.json()) as Record<string, unknown>;
   const d = db();
   try {
+    let thresholdNumber: number | null = null;
+    if (b.score_threshold !== null && b.score_threshold !== undefined && b.score_threshold !== "") {
+      thresholdNumber = Number(b.score_threshold);
+      if (!Number.isInteger(thresholdNumber) || thresholdNumber < 2 || thresholdNumber > 5) {
+        return NextResponse.json({ error: "score_threshold 越界：2~5 整数或空" }, { status: 400 });
+      }
+    }
     const id = saveRole(d, {
       id: typeof b.id === "string" ? b.id : undefined,
       name: String(b.name ?? ""),
@@ -57,6 +64,7 @@ export async function POST(req: Request) {
       noiseKeywords: String(b.noise_keywords ?? ""),
       reportFormat: String(b.report_format ?? ""),
       quickActions: b.quick_actions,
+      scoreThreshold: thresholdNumber,
       promptOverridden: Boolean(b.prompt_overridden),
       compiledSystemPrompt: typeof b.compiled_system_prompt === "string" ? b.compiled_system_prompt : undefined,
       now: new Date().toISOString(),

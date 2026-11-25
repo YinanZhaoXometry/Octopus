@@ -23,8 +23,9 @@ export interface DeckOrder {
 /** 构成裁决：高优未读 → 高优已读（弱化）→ 低分折叠 → 失败尾段；搁置即离场。 */
 export function orderCards(
   cards: DeckCard[],
-  state: { readIds: Set<string>; snoozedIds?: Set<string> },
+  state: { readIds: Set<string>; snoozedIds?: Set<string>; threshold?: number },
 ): DeckOrder {
+  const threshold = state.threshold ?? 4; // 全局默认 4（epic-11：按战区差异化时由调用方传入）
   const snoozed = state.snoozedIds ?? new Set<string>();
   const sect: DeckOrder = { highUnread: [], highRead: [], low: [], failed: [] };
   const alive = cards.filter((c) => !snoozed.has(c.id));
@@ -32,7 +33,7 @@ export function orderCards(
     b.score - a.score || b.publishedAt.localeCompare(a.publishedAt);
   for (const c of alive) {
     if (c.failed) sect.failed.push(c);
-    else if (c.score >= 4) (state.readIds.has(c.id) ? sect.highRead : sect.highUnread).push(c);
+    else if ((c.score ?? 0) >= threshold) (state.readIds.has(c.id) ? sect.highRead : sect.highUnread).push(c);
     else sect.low.push(c);
   }
   sect.highUnread.sort(byRank);

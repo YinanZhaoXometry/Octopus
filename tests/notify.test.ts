@@ -164,3 +164,48 @@ describe("多通道（epic-10：判据链零改动，发送面通道数组）", 
     expect(tg.sends).toHaveLength(1);
   });
 });
+
+describe("阈值按战区差异化（epic-11：行内 COALESCE(score_threshold,4)）", () => {
+  function setThreshold(roleId: string, v: number | null) {
+    db.prepare("UPDATE roles SET score_threshold = ? WHERE id = ?").run(v, roleId);
+  }
+
+  it("threshold=3：score 3 即推送；threshold=5：score 4 不推（同判据链其余不变）", async () => {
+    insertItem("i-t1");
+    insertSubscription();
+    setThreshold("r1", 3);
+    const bark = fakePush("bark");
+    const r1 = await notify("i-t1", [bark], NOW, "realtime");
+    // notify() helper 固定 score=5——先跑 5 分（推）
+    expect(r1).toBe("pushed");
+    // score 3：直接调 notifyScored 用自定义 score
+    insertItem("i-t2");
+    const { notifyScored } = await import("../src/modules/pipeline/notify");
+    const bark2 = fakePush("bark");
+    const r2 = await notifyScored(db, {
+      channels: [bark2],
+      roleId: "r1",
+      itemId: "i-t2",
+      origin: "realtime",
+      score: 3,
+      actionNote: "边界的",
+      now: NOW,
+    });
+    expect(r2).toBe("pushed"); // 阈值 3 → score3 是高优
+
+    setThreshold("r1", 5);
+    insertItem("i-t3");
+    const bark3 = fakePush("bark");
+    const r3 = await notifyScored(db, {
+      channels: [bark3],
+      roleId: "r1",
+      itemId: "i-t3",
+      origin: "realtime",
+      score: 4,
+      actionNote: "够不着的",
+      now: NOW,
+    });
+    expect(r3).toBe("skipped"); // 阈值 5 → score4 不是高优
+    expect(bark3.sends).toHaveLength(0);
+  });
+});

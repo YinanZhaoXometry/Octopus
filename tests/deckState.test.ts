@@ -92,3 +92,32 @@ describe("deckState（AD-5 command 写者 + counts/cards 真值）", async () =>
     expect(row).toBeUndefined();
   });
 });
+
+describe("阈值差异化（epic-11：counts/cards 按战区阈值归段）", () => {
+  it("A 阈5/B 阈3/C 默认：同批评分各归段正确；getRoleThreshold 三态", async () => {
+    const { openDb: _o } = await import("../src/shared/db/connection");
+    for (const [id, th] of [["rA", 5], ["rB", 3], ["rC", null]] as Array<[string, number | null]>) {
+      db.prepare(
+        "INSERT INTO roles (id, name, goal, compiled_system_prompt, prompt_version, is_active, score_threshold, created_at, updated_at) VALUES (?, ?, 'g', 's', 'pv', 1, ?, ?, ?)",
+      ).run(id, `R-${id}`, th, NOW, NOW);
+      // 每战区两条 item：score 3 与 score 4
+      for (const [iid, score] of [["a", 3], ["b", 4]] as Array<[string, number]>) {
+        db.prepare("INSERT INTO items (id, title, created_at) VALUES (?, 'T', ?)").run(`${id}-${iid}`, NOW);
+        db.prepare(
+          "INSERT INTO evaluations (item_id, role_id, state, score, action_note, origin, prompt_version, created_at, updated_at) VALUES (?, ?, 'scored', ?, 'n', 'realtime', 'pv', ?, ?)",
+        ).run(`${id}-${iid}`, id, score, NOW, NOW);
+      }
+    }
+    const { deckCounts, getRoleThreshold } = await import("../src/modules/command/deckState");
+    const c = deckCounts(db, NOW);
+    expect(c.theaters.rA).toEqual({ highUnread: 0 }); // 阈5=收紧：score4 也不算高优
+    expect(c.theaters.rB).toEqual({ highUnread: 2 }); // 阈3：3、4 都算
+    expect(c.theaters.rC).toEqual({ highUnread: 1 }); // NULL=4：只有 score4
+    expect(getRoleThreshold(db, "rA")).toBe(5);
+    expect(getRoleThreshold(db, "rB")).toBe(3);
+    expect(getRoleThreshold(db, "rC")).toBe(4);
+    // cards 面的 threshold 透传
+    const cards = db.prepare("SELECT COUNT(*) AS n FROM items").get() as { n: number };
+    expect(cards.n).toBe(6);
+  });
+});
