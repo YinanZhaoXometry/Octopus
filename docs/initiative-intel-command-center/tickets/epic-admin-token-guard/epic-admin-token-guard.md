@@ -4,7 +4,7 @@ title: "Phase4/E10：ADMIN_TOKEN 写接口守卫"
 parent: initiative-intel-command-center
 covers: []
 after: ["epic-email-channel"]
-refined: false
+refined: true
 risk: medium
 ---
 
