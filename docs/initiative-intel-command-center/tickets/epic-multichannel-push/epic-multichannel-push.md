@@ -4,7 +4,7 @@ title: "Phase2/E4：多推送渠道（Bark+Telegram）"
 parent: initiative-intel-command-center
 covers: ["R8"]
 after: ["epic-eval-calibration"]
-refined: false
+refined: true
 risk: low
 ---
 
@@ -20,7 +20,9 @@ Bark 与 Telegram Bot 适配器接 AD-3 端口多渠道位（PRD §6.2 v2 项部
 
 ## Done when
 
-- [ ] （refine 时落档）
+- [ ] Bark/Telegram 适配器：fixture server 断言请求形状；env 缺项工厂 null。
+- [ ] notify 通道数组化：判据链既有断言零改动全过；全通道 null → skip 不写行；通道失败互不拖累、pushed 照记。
+- [ ] worker 三通道组装 + State truth 三 env 登记（④闭环绿）+ `just spec` 全绿。
 
 ## Boundaries
 
@@ -30,4 +32,6 @@ Bark 与 Telegram Bot 适配器接 AD-3 端口多渠道位（PRD §6.2 v2 项部
 
 ## Notes
 
-- owner 授权自主推进（第二批）。requirements 于 refine 时落档。
+- owner 授权自主推进（第二批）。
+- refine 走 nz 工程链（2026-11-25，自主模式）：PushPort 加 name；notify deps.push → deps.channels；「零订阅不烧首达」泛化「零通道不烧首达」；邮件延后。
+- spec — `../../../../.scratch/phase-2-v2/epic-4-multichannel-push/spec.md`
