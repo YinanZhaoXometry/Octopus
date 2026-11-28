@@ -52,9 +52,9 @@ octopus/
 │   └── shared/
 │       ├── db/               exists  Schema, migrations, connection, PRAGMA. The only DB access surface;
 │       │                             URL normalization lives here and nowhere else (AD-6, AD-12)
-│       ├── ports/            exists  LLM / embedding / fetcher / push interfaces + adapters. The only
-│       │                             route to the outside world; usage metering + receipts (AD-3, AD-7, AD-8)
-│       └── platform/         exists  usage metering, SSRF guard, logging, env
+│       ├── ports/            exists  Metered LLM & embedding facades (`metering.ts`) + transport/fetcher/push
+│       │                             adapters. Sole writer of `usage_log` + `llm_receipts` (AD-3, AD-7, AD-8)
+│       └── platform/         exists  SSRF guard, admin guard, disk watermark, logging, env
 ├── tests/                    exists  Gates. architecture.test.ts = AD-18 five assertions
 │                                      (+ behavior tests at seam A: temp DB + real code)
 ├── justfile                  exists  setup / dev / up / spec

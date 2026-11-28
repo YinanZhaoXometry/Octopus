@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 // 架构测试（AD-18）——断言消息写"违反哪条 AD、防什么事故"（缝 B：静态源码扫描）。
 const ROOT = join(import.meta.dirname, "..");
@@ -9,11 +9,11 @@ const rel = (f: string) => f.slice(ROOT.length + 1);
 
 const WEB_MODULES = ["command", "roles", "sources"] as const;
 
-// ── AD-18② 表域写者（epic-6 票 01）────────────────────────────────────────
-// 归属真值 = spine AD-5 表（硬编码于此，注释同行标来源；spine 变更时同步本表）。
-// memlog 释疑补充（epic-6 refine 2026-11-24）：items_vec 写语句在 shared/db 单点（AD-6 式
-// 基础设施）；usage_log 双域（pipeline evaluator/aggregate + roles chief 宿主，AD-7 计量）；
-// llm_receipts 许 INSERT+UPDATE（回执生命周期 pending→completed/unknown），禁 DELETE。
+// ── AD-18② 表域写者（epic-6 票 01；2026-11-28 计量接缝收口）──────────────────
+// 归属真值 = spine AD-5 表 + AD-3/AD-7 计量单点收口：
+// - items_vec 写语句在 shared/db 单点（AD-6 式基础设施）；
+// - usage_log（仅 INSERT）与 llm_receipts（INSERT+UPDATE，禁 DELETE）唯一写者收口至
+//   shared/ports/metering.ts（AD-3 端口封装 + AD-7 先落账再消费，pipeline/roles 零直写）。
 
 type Stmt = "INSERT" | "UPDATE" | "DELETE";
 
@@ -32,13 +32,14 @@ function extractWrites(text: string): { stmt: Stmt; table: string }[] {
   return out;
 }
 
-// 路径（相对 src/）→ 域；未映射区域默认零写权限（app 路由、shared 其余、未来新目录）。
+// 路径（相对 src/）→ 域；未映射区域默认零写权限（app 路由、shared 其余含传输适配器、未来新目录）。
 function domainOf(relPath: string): string {
   if (relPath.startsWith("modules/pipeline/")) return "pipeline";
   if (relPath.startsWith("modules/roles/")) return "roles";
   if (relPath.startsWith("modules/sources/")) return "sources";
   if (relPath.startsWith("modules/command/")) return "command";
   if (relPath.startsWith("shared/db/")) return "shared-db";
+  if (relPath === "shared/ports/metering.ts") return "shared-metering";
   return "unmapped";
 }
 
@@ -47,15 +48,18 @@ const OWNERSHIP: Record<string, Record<string, "*" | Stmt[]>> = {
   pipeline: {
     raw_entries: "*", items: "*", item_sources: "*", evaluations: "*",
     notifications: "*", source_health: "*", jobs: "*", // spine AD-5：流水线全域；jobs 消费域
-    usage_log: ["INSERT"], llm_receipts: ["INSERT", "UPDATE"],
   },
-  roles: { roles: "*", usage_log: ["INSERT"], quick_action_results: "*" }, // chief/快捷操作计量宿主（AD-7 含参谋长；QA 写者释疑 memlog 2026-11-25）
+  roles: { roles: "*", quick_action_results: "*" }, // QA 结果缓存写者释疑 memlog 2026-11-25
   sources: { sources: "*" },
   command: {
     jobs: ["INSERT"], // AD-2/AD-5：仅投递
     read_state: "*", favorites: "*", preferences: "*", push_subscriptions: "*", // epic-5 释疑行
   },
   "shared-db": { items_vec: "*" }, // vec 单点（AD-6 式基础设施，调用方 pipeline）
+  "shared-metering": {
+    usage_log: ["INSERT"], // AD-7：append-only 台账唯一写者
+    llm_receipts: ["INSERT", "UPDATE"], // AD-7：回执生命周期唯一写者（禁 DELETE）
+  },
 };
 
 /** 文件（相对 src/ 的路径）+ 源码文本 → 违反 AD-5 的写语句清单。 */
@@ -90,17 +94,107 @@ describe("skeleton（spine Structural Seed）", () => {
   });
 });
 
-describe("AD-18① 模块边界", () => {
-  it("Web 三模块不 import pipeline 内部", () => {
-    for (const m of WEB_MODULES) {
-      for (const f of walk(src("modules", m))) {
-        const text = readFileSync(f, "utf8");
-        const hit = text.match(/from\s+["'][^"']*modules\/pipeline/);
+/** 提取源码中的全部模块说明符（覆盖静态 import/export from 与动态 import(...)）。 */
+function extractModuleSpecifiers(text: string): string[] {
+  const out: string[] = [];
+  const re = /(?:from\s+|import\s*\(\s*)["']([^"']+)["']/g;
+  for (const m of text.matchAll(re)) out.push(m[1]!);
+  return out;
+}
+
+/** 检测文件是否 import 了 src/modules/pipeline（含 ../pipeline 等相对路径与 @/modules/pipeline 别名）。 */
+function findPipelineImport(filePath: string, text: string): string | null {
+  const pipelineRoot = src("modules", "pipeline");
+  for (const spec of extractModuleSpecifiers(text)) {
+    if (spec.startsWith(".")) {
+      const target = resolve(dirname(filePath), spec);
+      if (target === pipelineRoot || target.startsWith(`${pipelineRoot}/`)) return spec;
+    } else if (/^(?:@\/)?modules\/pipeline(?:\/|$)/.test(spec)) {
+      return spec;
+    }
+  }
+  return null;
+}
+
+/** 检测业务模块是否绕过计量门面直接引用底层传输接口/适配器或直接调用 .chat( / .embedMany(。 */
+function findRawAiBypass(filePath: string, text: string): string | null {
+  const forbiddenDirs = [
+    src("shared", "ports", "transport"),
+    src("shared", "ports", "llm"),
+    src("shared", "ports", "embedding"),
+  ];
+  for (const spec of extractModuleSpecifiers(text)) {
+    if (spec.startsWith(".")) {
+      const target = resolve(dirname(filePath), spec).replace(/\.tsx?$/, "");
+      if (forbiddenDirs.some((d) => target === d || target.startsWith(`${d}/`))) {
+        return `import "${spec}"`;
+      }
+    } else if (/^(?:@\/)?shared\/ports\/(?:transport|llm|embedding)(?:\/|$)/.test(spec)) {
+      return `import "${spec}"`;
+    }
+  }
+  const rawCall = text.match(/\.\s*(?:chat|embedMany)\s*\(/);
+  if (rawCall) return `raw call "${rawCall[0].trim()}"`;
+  return null;
+}
+
+describe("AD-18① 模块边界与 AD-3/AD-7 计量接缝封口", () => {
+  it("fixture 红：相对路径 ../pipeline/... 与别名 @/modules/pipeline 均被拦截", () => {
+    expect(
+      findPipelineImport(
+        src("modules", "command", "deckState.ts"),
+        `import { budgetExceeded } from "../pipeline/evaluator";`,
+      ),
+    ).toBe("../pipeline/evaluator");
+    expect(
+      findPipelineImport(
+        src("app", "api", "deck", "route.ts"),
+        `import { runEvaluate } from "@/modules/pipeline/evaluateStage";`,
+      ),
+    ).toBe("@/modules/pipeline/evaluateStage");
+  });
+
+  it("Web 三模块与 app 路由不 import pipeline 内部（含相对路径）", () => {
+    const roots = [...WEB_MODULES.map((m) => src("modules", m)), src("app")];
+    for (const r of roots) {
+      for (const f of walk(r)) {
+        const hit = findPipelineImport(f, readFileSync(f, "utf8"));
         expect(
           hit,
-          `AD-18①/AD-2：${rel(f)} import 了 pipeline 内部 — Web 只投递 job、不触碰流水线（防绕过幂等锁与预算计量，形成第二条状态变更路径）`,
+          `AD-18①/AD-2：${rel(f)} import 了 pipeline 内部（${hit}）— Web 只投递 job、不触碰流水线（防绕过幂等锁与预算计量，形成第二条状态变更路径）`,
         ).toBeNull();
       }
+    }
+  });
+
+  it("fixture 红：modules/** 引用原始 transport/适配器或直调 .chat/.embedMany 即违规", () => {
+    expect(
+      findRawAiBypass(
+        src("modules", "roles", "chief.ts"),
+        `import type { LlmTransport } from "../../shared/ports/transport";`,
+      ),
+    ).toBe(`import "../../shared/ports/transport"`);
+    expect(
+      findRawAiBypass(
+        src("modules", "pipeline", "evaluator.ts"),
+        `import { createOpenAILlm } from "@/shared/ports/llm/deepseek";`,
+      ),
+    ).toBe(`import "@/shared/ports/llm/deepseek"`);
+    expect(
+      findRawAiBypass(src("modules", "roles", "quickActions.ts"), `await deps.llm.chat({ system: "", user: "" });`),
+    ).toBe(`raw call ".chat("`);
+    expect(
+      findRawAiBypass(src("modules", "pipeline", "aggregateStage.ts"), `await deps.embed.embedMany(texts);`),
+    ).toBe(`raw call ".embedMany("`);
+  });
+
+  it("src/modules/** 只经 MeteredLlmPort / MeteredEmbeddingPort 访问模型（禁触底层 transport）", () => {
+    for (const f of walk(src("modules"))) {
+      const hit = findRawAiBypass(f, readFileSync(f, "utf8"));
+      expect(
+        hit,
+        `AD-3/AD-7：${rel(f)} 绕过计量端口（${hit}）— 业务模块只准经 shared/ports 注入 MeteredLlmPort/MeteredEmbeddingPort，严禁直触底层传输或未计量调用`,
+      ).toBeNull();
     }
   });
 });
@@ -230,13 +324,21 @@ describe("AD-18② 表域写者", () => {
     expect(v).toHaveLength(1);
   });
 
-  it("fixture 红绿：usage_log append-only（AD-7 台账只进不判）；llm_receipts 许 UPDATE 禁 DELETE（回执生命周期）", () => {
-    expect(violationsFor("modules/pipeline/x.ts", "UPDATE usage_log SET input_tokens=1")).toHaveLength(1);
-    expect(violationsFor("modules/pipeline/x.ts", "DELETE FROM usage_log WHERE id=?")).toHaveLength(1);
-    expect(violationsFor("modules/pipeline/x.ts", "INSERT INTO usage_log (id) VALUES (1)")).toHaveLength(0);
-    expect(violationsFor("modules/roles/chief.ts", "INSERT INTO usage_log (id) VALUES (1)")).toHaveLength(0);
-    expect(violationsFor("modules/pipeline/x.ts", "UPDATE llm_receipts SET status='completed'")).toHaveLength(0);
-    expect(violationsFor("modules/pipeline/x.ts", "DELETE FROM llm_receipts WHERE id=?")).toHaveLength(1);
+  it("fixture 红绿：usage_log 与 llm_receipts 唯一写者为 shared/ports/metering.ts（AD-7 单点计量）", () => {
+    // shared/ports/metering.ts 合法权限与边界
+    expect(violationsFor("shared/ports/metering.ts", "INSERT INTO usage_log (id) VALUES (1)")).toHaveLength(0);
+    expect(violationsFor("shared/ports/metering.ts", "UPDATE usage_log SET input_tokens=1")).toHaveLength(1);
+    expect(violationsFor("shared/ports/metering.ts", "DELETE FROM usage_log WHERE id=?")).toHaveLength(1);
+    expect(violationsFor("shared/ports/metering.ts", "INSERT INTO llm_receipts (logic_key) VALUES ('k')")).toHaveLength(0);
+    expect(violationsFor("shared/ports/metering.ts", "UPDATE llm_receipts SET status='completed'")).toHaveLength(0);
+    expect(violationsFor("shared/ports/metering.ts", "DELETE FROM llm_receipts WHERE logic_key=?")).toHaveLength(1);
+    expect(violationsFor("shared/ports/metering.ts", "INSERT INTO items (id) VALUES (1)")).toHaveLength(1);
+
+    // pipeline / roles / command / 底层适配器均严禁再直写 usage_log 或 llm_receipts
+    expect(violationsFor("modules/pipeline/evaluator.ts", "INSERT INTO usage_log (id) VALUES (1)")).toHaveLength(1);
+    expect(violationsFor("modules/pipeline/evaluator.ts", "UPDATE llm_receipts SET status='completed'")).toHaveLength(1);
+    expect(violationsFor("modules/roles/chief.ts", "INSERT INTO usage_log (id) VALUES (1)")).toHaveLength(1);
+    expect(violationsFor("shared/ports/llm/deepseek.ts", "INSERT INTO usage_log (id) VALUES (1)")).toHaveLength(1);
     expect(violationsFor("modules/command/x.ts", "INSERT INTO llm_receipts (id) VALUES (1)")).toHaveLength(1);
   });
 
@@ -254,7 +356,7 @@ describe("AD-18② 表域写者", () => {
       const v = violationsFor(relPath, readFileSync(f, "utf8"));
       expect(
         v,
-        `AD-5/AD-18②：${rel(f)} 违规写语句 ${JSON.stringify(v)} — 表域写者归属见 spine AD-5 表（防同一表被两模块写入的所有权含糊与双进程写冲突）；memlog 释疑行：items_vec 归 shared/db 单点、usage_log 双域（pipeline+roles 宿主）`,
+        `AD-5/AD-18②：${rel(f)} 违规写语句 ${JSON.stringify(v)} — 表域写者归属见 spine AD-5 表；items_vec 归 shared/db 单点，usage_log + llm_receipts 归 shared/ports/metering.ts 单点`,
       ).toEqual([]);
     }
   });

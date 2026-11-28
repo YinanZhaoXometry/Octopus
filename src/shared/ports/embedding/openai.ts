@@ -1,9 +1,9 @@
-import type { EmbeddingPort } from "../embedding";
+import type { EmbeddingTransport } from "../transport";
 
 /**
- * AD-3/AD-16：embedding 适配器（openai-compatible /embeddings，默认智谱 embedding-3）。
+ * AD-3/AD-16：embedding 传输适配器（openai-compatible /embeddings，默认智谱 embedding-3）。
  * 无 EMBEDDING_API_KEY → 工厂返回 null（聚合降级全 1:1，grill 决议 2026-11-24）。
- * 计量（AD-7）：usage 由调用方记入 usage_log（append-only，仅 INSERT）。
+ * 计量与 4000 字截断由 `shared/ports/metering` 统一承载（AD-7）。
  * 429 限流退避重试（2026-11-24 现场）：尊重 Retry-After（秒，上限 60s），缺省指数退避；
  * 耗尽仍 429 则抛错——聚合层接单条降级 1:1。retryBaseMs/maxAttempts 仅测试注入，生产走默认。
  */
@@ -17,7 +17,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function createOpenAIEmbedding(
   opts: OpenAIEmbeddingOptions = {},
-): (EmbeddingPort & { model: string }) | null {
+): EmbeddingTransport | null {
   const apiKey = process.env.EMBEDDING_API_KEY;
   if (!apiKey) return null;
   const baseUrl = process.env.EMBEDDING_BASE_URL ?? "https://open.bigmodel.cn/api/paas/v4";

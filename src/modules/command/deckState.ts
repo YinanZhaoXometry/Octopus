@@ -1,5 +1,5 @@
 import type { Db } from "../../shared/db/connection";
-import { budgetExceeded } from "../pipeline/evaluator";
+import { isLlmBudgetPaused } from "../../shared/ports";
 
 /**
  * 指挥台状态面（AD-2/AD-5）：command 是 read_state/favorites/preferences 唯一写者。
@@ -138,7 +138,7 @@ export function deckCounts(db: Db, now: string): {
   const sourceUnhealthy = (
     db.prepare("SELECT COUNT(*) AS n FROM source_health WHERE is_healthy = 0").get() as { n: number }
   ).n;
-  return { theaters, sourceUnhealthy, budgetPaused: budgetExceeded(db, now) };
+  return { theaters, sourceUnhealthy, budgetPaused: isLlmBudgetPaused(db, now) };
 }
 
 /** 设置（FR-26）：免打扰窗口存 preferences（AD-13）。 */

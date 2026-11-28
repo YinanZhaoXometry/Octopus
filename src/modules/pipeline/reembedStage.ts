@@ -1,8 +1,7 @@
-import { ulid } from "ulidx";
 import { ensureVec, vecInsert } from "../../shared/db/vec";
 import { logEvent } from "../../shared/platform/log";
 import type { Db } from "../../shared/db/connection";
-import type { EmbeddingPort } from "../../shared/ports/embedding";
+import type { MeteredEmbeddingPort } from "../../shared/ports";
 
 /**
  * aggregate.reembed（epic-7 票 02）：扫 embedding IS NULL 的非归档 items 批量重嵌——
@@ -20,7 +19,7 @@ export interface ReembedResult {
 
 export async function runReembed(
   db: Db,
-  deps: { embed: EmbeddingPort | null; now: string },
+  deps: { embed: MeteredEmbeddingPort | null; now: string },
 ): Promise<ReembedResult> {
   const out: ReembedResult = { reembedded: 0, degraded: 0, usageRows: 0 };
   if (!deps.embed) return out;
@@ -35,15 +34,15 @@ export async function runReembed(
   for (let i = 0; i < items.length; i += REEMBED_BATCH_SIZE) {
     const batch = items.slice(i, i + REEMBED_BATCH_SIZE);
     try {
-      const r = await deps.embed.embedMany(batch.map((it) => `${it.title}\n${it.body_clean ?? ""}`.slice(0, 4000)));
+      const r = await deps.embed.embedBatch({
+        texts: batch.map((it) => `${it.title}\n${it.body_clean ?? ""}`),
+        now: deps.now,
+      });
       batch.forEach((it, idx) => {
         update.run(JSON.stringify(r.vectors[idx]), it.id);
-        vecInsert(db, it.id, r.vectors[idx]);
+        vecInsert(db, it.id, r.vectors[idx]!);
       });
       out.reembedded += batch.length;
-      db.prepare(
-        "INSERT INTO usage_log (id, caller, role_id, model, input_tokens, output_tokens, created_at) VALUES (?, 'aggregate', NULL, ?, ?, ?, ?)",
-      ).run(ulid(), (deps.embed as { model?: string }).model ?? "embedding-3", r.usage.inputTokens, r.usage.outputTokens, deps.now);
       out.usageRows += 1;
     } catch (e) {
       out.degraded += batch.length;

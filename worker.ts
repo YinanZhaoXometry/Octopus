@@ -7,6 +7,7 @@ import { logEvent } from "./src/shared/platform/log";
 import { createHttpFetcher } from "./src/shared/ports/fetcher/http";
 import { createOpenAIEmbedding } from "./src/shared/ports/embedding/openai";
 import { createOpenAILlm } from "./src/shared/ports/llm/deepseek";
+import { createMeteredEmbedding, createMeteredLlm } from "./src/shared/ports/metering";
 import { createWebPush } from "./src/shared/ports/push/webpush";
 import { createBarkPush } from "./src/shared/ports/push/bark";
 import { createTelegramPush } from "./src/shared/ports/push/telegram";
@@ -16,8 +17,10 @@ import { createEmailPush } from "./src/shared/ports/push/email";
 // 同镜像换入口（compose 里 command 与 app 不同）；DB 由 DATABASE_PATH 指向共享卷。
 const db = openDb(defaultDbPath(), { allowExtension: true }); // sqlite-vec（有 embed 才用得上）
 runMigrations(db);
-const embed = createOpenAIEmbedding(); // 无 key → null（聚合降级 1:1）
-const llm = createOpenAILlm(); // 无 key → null（评估 job 显式失败，FR-9 同款明确性）
+const rawEmbed = createOpenAIEmbedding(); // 无 key → null（聚合降级 1:1）
+const rawLlm = createOpenAILlm(); // 无 key → null（评估 job 显式失败，FR-9 同款明确性）
+const embed = rawEmbed ? createMeteredEmbedding(db, rawEmbed) : null;
+const llm = rawLlm ? createMeteredLlm(db, rawLlm) : null;
 const channels = [createWebPush(), createBarkPush(), createTelegramPush(), createEmailPush()].filter(
   Boolean,
 ) as import("./src/shared/ports/push").PushPort[]; // 通道数组（epic-10）：配啥推啥，全缺=通知关闭

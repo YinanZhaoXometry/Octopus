@@ -118,7 +118,7 @@ Boolean env parse: only the exact string `true` counts as on.
 | `FETCH_INTERVAL_MIN` | `src/shared/platform/env.ts`（envInt；消费 `src/modules/pipeline/fetchStage.ts`） | 抓取轮询间隔（分钟）；单源间隔下限 5 分钟常量。缺省 30。 |
 | `EMBEDDING_BASE_URL` / `EMBEDDING_API_KEY` / `EMBEDDING_MODEL` | `src/shared/ports/embedding/openai.ts` | 智谱 embedding-3（2048 维，AD-16）；无 key → 聚合降级全 1:1。 |
 | `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | `src/shared/ports/llm/deepseek.ts` | deepseek-chat（AD-16）；无 key → 参谋长手动起草兜底、评估 job 显式失败。 |
-| `LLM_DAILY_TOKEN_BUDGET` | `src/modules/pipeline/evaluator.ts`（tokensToday） | 日 token 预算（input+output）；触顶评估暂停、次日 00:00（LOCAL_TZ）自动恢复。缺省 1,000,000。 |
+| `LLM_DAILY_TOKEN_BUDGET` | `src/shared/ports/metering.ts`（isLlmBudgetPaused） | LLM 日 token 预算（input+output，仅计 `evaluate`/`backfill`/`meta`、不含 `aggregate` 嵌入消耗）；触顶时全体 LLM 调用门控暂停（评估退回 pending、参谋长/未命中缓存的快捷操作返 429 `budget-paused`），次日 00:00（LOCAL_TZ）自动恢复。缺省 1,000,000。 |
 | `LOCAL_TZ` | `src/shared/platform/env.ts`（localDate） | 次日边界/免打扰窗口/Backfill 日期折算时区。缺省 Asia/Shanghai。 |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | `src/shared/ports/push/webpush.ts` | Web Push（FR-25）；无 key → 通知通道关闭（不写 notifications 行，高优仍计角标）。 |
 | `ADMIN_TOKEN` | `src/middleware.ts`（决策在 `src/shared/platform/adminGuard.ts`） | 写接口守卫（epic-16，spine Conventions）：拦 /api 的 POST/PUT/PATCH/DELETE；未配置=守卫关闭（localhost 信任模型）。配置后浏览器先 /login 落 httpOnly cookie，API 客户端带 `x-admin-token` header；`/api/auth` 自身豁免（路由自校验）。 |

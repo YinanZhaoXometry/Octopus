@@ -1,7 +1,7 @@
 import { ulid } from "ulidx";
 import type { Db } from "../../shared/db/connection";
 import { ensureVec, vecInsert, vecNearest } from "../../shared/db/vec";
-import type { EmbeddingPort } from "../../shared/ports/embedding";
+import type { MeteredEmbeddingPort } from "../../shared/ports";
 import { logEvent } from "../../shared/platform/log";
 
 /**
@@ -25,7 +25,7 @@ export interface AggregateResult {
 
 export async function runAggregation(
   db: Db,
-  deps: { embed?: EmbeddingPort | null; now: string },
+  deps: { embed?: MeteredEmbeddingPort | null; now: string },
 ): Promise<AggregateResult> {
   const vecOk = deps.embed ? ensureVec(db) : false;
   const pending = db
@@ -50,12 +50,11 @@ export async function runAggregation(
     for (let i = 0; i < embeddable.length; i += EMBED_BATCH_SIZE) {
       const batch = embeddable.slice(i, i + EMBED_BATCH_SIZE);
       try {
-        const r = await deps.embed.embedMany(batch.map((e) => `${e.title ?? ""}\n${e.body_text ?? ""}`.slice(0, 4000)));
-        batch.forEach((e, idx) => vectorByEntry.set(e.id, r.vectors[idx]));
-        // AD-7 台账：append-only，仅 INSERT（每成功批一行，inputTokens=批合计）
-        db.prepare(
-          "INSERT INTO usage_log (id, caller, role_id, model, input_tokens, output_tokens, created_at) VALUES (?, 'aggregate', NULL, ?, ?, ?, ?)",
-        ).run(ulid(), (deps.embed as { model?: string }).model ?? "embedding-3", r.usage.inputTokens, r.usage.outputTokens, deps.now);
+        const r = await deps.embed.embedBatch({
+          texts: batch.map((e) => `${e.title ?? ""}\n${e.body_text ?? ""}`),
+          now: deps.now,
+        });
+        batch.forEach((e, idx) => vectorByEntry.set(e.id, r.vectors[idx]!));
         out.usageRows += 1;
       } catch (e) {
         logEvent({

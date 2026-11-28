@@ -31,7 +31,7 @@ function insertRaw(url: string, publishedAt: string | null, archived = false) {
   ).run(url, `hash-${url}`, url, `Title ${url}`, `Body ${url}`, publishedAt, NOW, archived ? 1 : 0);
 }
 
-function fakeEmbed() {
+function fakeEmbedTransport() {
   const vec = (seed: number) => Array.from({ length: 2048 }, (_, i) => (i === seed ? 1 : 0.01));
   let calls = 0;
   const batchSizes: number[] = [];
@@ -81,7 +81,9 @@ describe("聚合 stage（AD-14 身份稳定 + AD-17 窗口 + AD-7 计量 + epic-
       return;
     }
     const { runAggregation } = await import("../src/modules/pipeline/aggregateStage");
-    const embed = fakeEmbed();
+    const { createMeteredEmbedding } = await import("../src/shared/ports/metering");
+    const transport = fakeEmbedTransport();
+    const embed = createMeteredEmbedding(db, transport);
     // A（早发布，similar 簇）→ 新建
     insertRaw("https://a.example.com/similar-1", FRESH_A);
     await runAggregation(db, { embed, now: NOW });
@@ -124,11 +126,13 @@ describe("聚合 stage（AD-14 身份稳定 + AD-17 窗口 + AD-7 计量 + epic-
     }
     for (let i = 0; i < 11; i++) insertRaw(`https://x.example.com/${i}`, FRESH_A);
     const { runAggregation } = await import("../src/modules/pipeline/aggregateStage");
-    const embed = fakeEmbed();
+    const { createMeteredEmbedding } = await import("../src/shared/ports/metering");
+    const transport = fakeEmbedTransport();
+    const embed = createMeteredEmbedding(db, transport);
     const r = await runAggregation(db, { embed, now: NOW });
     expect(r.created).toBe(11);
-    expect(embed.calls()).toBe(2); // 11 条 → 10+1 两批，不是 11 次请求
-    expect(embed.batchSizes()).toEqual([10, 1]);
+    expect(transport.calls()).toBe(2); // 11 条 → 10+1 两批，不是 11 次请求
+    expect(transport.batchSizes()).toEqual([10, 1]);
     expect(r.usageRows).toBe(2);
     const usage = db.prepare("SELECT input_tokens FROM usage_log").all() as Array<{ input_tokens: number }>;
     expect(usage.map((u) => u.input_tokens)).toEqual([50, 5]); // 每批合计
@@ -143,9 +147,11 @@ describe("聚合 stage（AD-14 身份稳定 + AD-17 窗口 + AD-7 计量 + epic-
     insertRaw("https://old.example.com/z", "2025-11-01T00:00:00.000Z", true);
     insertRaw("https://a.example.com/fresh", FRESH_A);
     const { runAggregation } = await import("../src/modules/pipeline/aggregateStage");
-    const embed = fakeEmbed();
+    const { createMeteredEmbedding } = await import("../src/shared/ports/metering");
+    const transport = fakeEmbedTransport();
+    const embed = createMeteredEmbedding(db, transport);
     await runAggregation(db, { embed, now: NOW });
-    expect(embed.batchSizes()).toEqual([1]); // 归档的没进批
+    expect(transport.batchSizes()).toEqual([1]); // 归档的没进批
     const rows = db.prepare("SELECT embedding, archived_on_arrival FROM items").all() as Array<{ embedding: unknown; archived_on_arrival: number }>;
     const old = rows.find((r) => r.archived_on_arrival === 1)!;
     expect(old.embedding).toBeNull(); // 归档条目零向量（AD-17 语义不变）
@@ -159,15 +165,16 @@ describe("聚合 stage（AD-14 身份稳定 + AD-17 窗口 + AD-7 计量 + epic-
     }
     for (let i = 0; i < 11; i++) insertRaw(`https://y.example.com/${i}`, FRESH_A);
     const { runAggregation } = await import("../src/modules/pipeline/aggregateStage");
+    const { createMeteredEmbedding } = await import("../src/shared/ports/metering");
     let calls = 0;
-    const embed = {
+    const embed = createMeteredEmbedding(db, {
       model: "test-embed",
       async embedMany(texts: string[]) {
         calls++;
         if (calls === 1) throw new Error("embedding HTTP 429"); // 第一批（10 条）失败
         return { vectors: texts.map(() => Array.from({ length: 2048 }, () => 0.01)), usage: { inputTokens: 5, outputTokens: 0 } };
       },
-    };
+    });
     const r = await runAggregation(db, { embed, now: NOW }); // 不得抛
     expect(r.created).toBe(11);
     const rows = db.prepare("SELECT embedding FROM items").all() as Array<{ embedding: unknown }>;

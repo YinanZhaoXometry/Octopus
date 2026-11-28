@@ -1,8 +1,8 @@
 import type { Db } from "../../shared/db/connection";
-import type { LlmPort } from "../../shared/ports/llm";
+import { BudgetPaused, type MeteredLlmPort } from "../../shared/ports";
 import { logEvent } from "../../shared/platform/log";
 import { enqueue } from "./jobs";
-import { BudgetPaused, evaluateOne } from "./evaluator";
+import { evaluateOne } from "./evaluator";
 import type { JobRow } from "./jobs";
 
 /**
@@ -29,11 +29,16 @@ async function loadRole(db: Db, roleId: string) {
 export async function runEvaluateJob(
   db: Db,
   job: JobRow,
-  llm: LlmPort,
+  llm: MeteredLlmPort,
   now: string,
   deps: { channels?: import("../../shared/ports/push").PushPort[] } = {},
 ): Promise<EvaluateRunResult> {
-  const payload = JSON.parse(job.payload ?? "{}") as { itemId?: string; roleId?: string; since?: string };
+  const payload = JSON.parse(job.payload ?? "{}") as {
+    itemId?: string;
+    roleId?: string;
+    since?: string;
+    manual?: boolean;
+  };
   const out: EvaluateRunResult = { evaluated: 0, failed: 0, filtered: 0 };
 
   const evalOne = async (itemId: string, roleId: string): Promise<boolean> => {
@@ -53,6 +58,7 @@ export async function runEvaluateJob(
       },
       item: { id: item.id, title: item.title, body: item.body_clean },
       origin: job.type === "evaluate.backfill" ? "backfill" : "realtime",
+      retryUnknown: Boolean(payload.manual),
       now,
     });
     if (r.state === "scored" && r.score !== undefined && r.score >= 4) {

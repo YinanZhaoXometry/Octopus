@@ -34,14 +34,14 @@ function insertRole(id: string, keywords = "") {
   ).run(id, "R", "g", keywords, "系统提示词", "pv12345678", NOW, NOW);
 }
 
-function fakeLlm(responses: string[]) {
+function fakeTransport(responses: string[]) {
   const calls: string[] = [];
   return {
     model: "test-llm",
     calls,
     async chat(input: { system: string; user: string }) {
       calls.push(input.user);
-      const text = responses[Math.min(calls.length - 1, responses.length - 1)];
+      const text = responses[Math.min(calls.length - 1, responses.length - 1)]!;
       return { text, usage: { inputTokens: 100, outputTokens: 20 } };
     },
   };
@@ -51,13 +51,15 @@ const ROLE = { id: "role-1", promptVersion: "pv12345678" };
 
 async function evaluate(
   item: { id: string; title?: string; body?: string } = { id: "i-1", title: "T", body: "B" },
-  llm?: unknown,
-  origin = "realtime",
+  transport = fakeTransport([JSON.stringify({ score: 5, action_note: "ok" })]),
+  origin: "realtime" | "backfill" = "realtime",
+  retryUnknown = false,
 ) {
+  const { createMeteredLlm } = await import("../src/shared/ports/metering");
   const { evaluateOne } = await import("../src/modules/pipeline/evaluator");
   const role = db.prepare("SELECT * FROM roles WHERE id=?").get(ROLE.id) as any;
   return evaluateOne(db, {
-    llm: llm as never,
+    llm: createMeteredLlm(db, transport),
     role: {
       id: role.id,
       compiledPrompt: role.compiled_system_prompt,
@@ -65,7 +67,8 @@ async function evaluate(
       noiseKeywords: role.noise_keywords,
     },
     item: { title: "T", body: "B", ...item },
-    origin: origin as "realtime" | "backfill",
+    origin,
+    retryUnknown,
     now: NOW,
   });
 }
@@ -74,7 +77,7 @@ describe("评估引擎（FR-21~24 + AD-4/AD-7）", () => {
   it("合法输出 → scored 行（origin/prompt_version 入行）；usage_log 记账", async () => {
     insertRole(ROLE.id);
     insertItem("i-1");
-    const llm = fakeLlm([JSON.stringify({ score: 5, action_note: "立即跟进" })]);
+    const llm = fakeTransport([JSON.stringify({ score: 5, action_note: "立即跟进" })]);
     const r = await evaluate(undefined, llm);
     expect(r.state).toBe("scored");
     const row = db.prepare("SELECT * FROM evaluations WHERE item_id='i-1'").get() as any;
@@ -88,7 +91,7 @@ describe("评估引擎（FR-21~24 + AD-4/AD-7）", () => {
   it("action_note 超 40 字截断入库（FR-22）", async () => {
     insertRole(ROLE.id);
     insertItem("i-2");
-    const llm = fakeLlm([JSON.stringify({ score: 4, action_note: "字".repeat(60) })]);
+    const llm = fakeTransport([JSON.stringify({ score: 4, action_note: "字".repeat(60) })]);
     await evaluate({ id: "i-2" }, llm);
     const row = db.prepare("SELECT action_note FROM evaluations WHERE item_id='i-2'").get() as any;
     expect(row.action_note.length).toBe(40);
@@ -97,7 +100,7 @@ describe("评估引擎（FR-21~24 + AD-4/AD-7）", () => {
   it("schema 两次失败 → failed（重试一次，FR-22）；usage 记两行", async () => {
     insertRole(ROLE.id);
     insertItem("i-3");
-    const llm = fakeLlm(["不是 JSON", "还不是 JSON"]);
+    const llm = fakeTransport(["不是 JSON", "还不是 JSON"]);
     const r = await evaluate({ id: "i-3" }, llm);
     expect(r.state).toBe("failed");
     expect(llm.calls.length).toBe(2);
@@ -110,7 +113,7 @@ describe("评估引擎（FR-21~24 + AD-4/AD-7）", () => {
   it("粗筛命中降噪词表 → filtered、零 LLM 调用（FR-23）", async () => {
     insertRole(ROLE.id, "广告\n促销");
     insertItem("i-4", "双十一大促销", "全场广告折扣");
-    const llm = fakeLlm([JSON.stringify({ score: 5, action_note: "x" })]);
+    const llm = fakeTransport([JSON.stringify({ score: 5, action_note: "x" })]);
     const r = await evaluate({ id: "i-4", title: "双十一大促销", body: "全场广告折扣" }, llm);
     expect(r.state).toBe("filtered");
     expect(llm.calls.length).toBe(0);
@@ -122,7 +125,7 @@ describe("评估引擎（FR-21~24 + AD-4/AD-7）", () => {
   it("数据位截断 4000 字（AD-4/FR-24）；正文不进指令位（组装器形状）", async () => {
     insertRole(ROLE.id);
     insertItem("i-5", "T", "长".repeat(5000));
-    const llm = fakeLlm([JSON.stringify({ score: 2, action_note: "ok" })]);
+    const llm = fakeTransport([JSON.stringify({ score: 2, action_note: "ok" })]);
     await evaluate({ id: "i-5", title: "T", body: "长".repeat(5000) }, llm);
     expect(llm.calls[0].length).toBeLessThan(5000);
     expect(llm.calls[0]).toContain("长".repeat(100));
@@ -131,11 +134,11 @@ describe("评估引擎（FR-21~24 + AD-4/AD-7）", () => {
   it("回执命中：同输入第二次评估零 LLM 调用、答案复用（AD-7）", async () => {
     insertRole(ROLE.id);
     insertItem("i-6");
-    const llm = fakeLlm([JSON.stringify({ score: 5, action_note: "首采" })]);
+    const llm = fakeTransport([JSON.stringify({ score: 5, action_note: "首采" })]);
     await evaluate({ id: "i-6" }, llm);
     // 重置评估（模拟重评）后重跑：回执 completed 命中
     db.exec("DELETE FROM evaluations WHERE item_id='i-6'");
-    const llm2 = fakeLlm([]);
+    const llm2 = fakeTransport([]);
     const r2 = await evaluate({ id: "i-6" }, llm2);
     expect(r2.state).toBe("scored");
     expect(llm2.calls.length).toBe(0);
@@ -146,13 +149,13 @@ describe("评估引擎（FR-21~24 + AD-4/AD-7）", () => {
   it("边界重采样：首采 3 → 二采 4 → 存 floor(3.5)=3（不高优，FR-22）；(4,4)→4", async () => {
     insertRole(ROLE.id);
     insertItem("i-7");
-    const llm = fakeLlm([JSON.stringify({ score: 3, action_note: "a" }), JSON.stringify({ score: 4, action_note: "b" })]);
+    const llm = fakeTransport([JSON.stringify({ score: 3, action_note: "a" }), JSON.stringify({ score: 4, action_note: "b" })]);
     const r = await evaluate({ id: "i-7", title: "T7", body: "B7" }, llm);
     expect(r.state).toBe("scored");
     expect((db.prepare("SELECT score FROM evaluations WHERE item_id='i-7'").get() as any).score).toBe(3);
     expect(llm.calls.length).toBe(2);
     insertItem("i-8");
-    const llm2 = fakeLlm([JSON.stringify({ score: 4, action_note: "a" }), JSON.stringify({ score: 4, action_note: "b" })]);
+    const llm2 = fakeTransport([JSON.stringify({ score: 4, action_note: "a" }), JSON.stringify({ score: 4, action_note: "b" })]);
     await evaluate({ id: "i-8", title: "T8", body: "B8" }, llm2);
     expect((db.prepare("SELECT score FROM evaluations WHERE item_id='i-8'").get() as any).score).toBe(4);
   });
@@ -164,7 +167,7 @@ describe("评估引擎（FR-21~24 + AD-4/AD-7）", () => {
     db.prepare(
       "INSERT INTO llm_receipts (id, logic_key, caller, status, model, created_at) VALUES (?, ?, 'evaluate', 'pending', 'm', ?)",
     ).run(ulid(), "evaluate:role-1:pv12345678:" + (await import("node:crypto")).createHash("sha256").update("系统提示词" + "标题：T\n正文：B").digest("hex") + ":a0", NOW);
-    const llm = fakeLlm([]);
+    const llm = fakeTransport([]);
     const r = await evaluate({ id: "i-9" }, llm);
     expect(llm.calls.length).toBe(0);
     // pending 30 分钟内：跳过（无评估行落库， job 侧按完成处理）
@@ -189,7 +192,7 @@ describe("评估引擎（FR-21~24 + AD-4/AD-7）", () => {
       db.prepare(
         "INSERT INTO usage_log (id, caller, model, input_tokens, output_tokens, created_at) VALUES (?, 'evaluate', 'm', 180, 20, ?)",
       ).run(ulid(), NOW);
-      const llm = fakeLlm([JSON.stringify({ score: 5, action_note: "x" })]);
+      const llm = fakeTransport([JSON.stringify({ score: 5, action_note: "x" })]);
       await expect(evaluate({ id: "i-11" }, llm)).rejects.toThrow(/预算/);
       expect(llm.calls.length).toBe(0);
       // 次日（LOCAL_TZ 窗口外）——把已用挪到两天前即恢复

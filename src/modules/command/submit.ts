@@ -40,7 +40,7 @@ export function submitReEvaluate(db: Db, itemId: string, roleId: string, now: st
        VALUES (?, 'evaluate.item', 'pending', ?, ?, ?)
        ON CONFLICT(dedupe_key) DO NOTHING`,
     )
-    .run(ulid(), `eval:${itemId}:${roleId}:reval:${minute}`, JSON.stringify({ itemId, roleId }), now);
+    .run(ulid(), `eval:${itemId}:${roleId}:reval:${minute}`, JSON.stringify({ itemId, roleId, manual: true }), now);
   return { queued: res.changes > 0 };
 }
 

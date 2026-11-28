@@ -1,12 +1,10 @@
-import { ulid } from "ulidx";
 import { z } from "zod";
-import type { Db } from "../../shared/db/connection";
-import type { LlmPort } from "../../shared/ports/llm";
+import type { MeteredLlmPort } from "../../shared/ports";
 
 /**
  * 参谋长生草稿（FR-9）：极简输入 → 规则三件套 + 快捷操作建议 + 粗筛词表的可编辑草稿。
  * 输出 Zod 强校验（拒形状漂移，AD-4 同款纪律）；校验/解析失败重试一次（FR-22 同款）。
- * 计量（AD-7）：每次调用插 usage_log（caller=meta）——失败的调用也记账。
+ * 计量与日预算门控（AD-3 / AD-7）统一由 `MeteredLlmPort` 承担，本模块无 Db 依赖。
  * 不落库：草稿只返回给白盒抽屉（FR-10 未保存不生效）。
  */
 
@@ -21,7 +19,7 @@ export type ChiefDraft = z.infer<typeof ChiefDraftSchema>;
 
 function extractJson(text: string): unknown {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const raw = fenced ? fenced[1] : text;
+  const raw = fenced ? fenced[1]! : text;
   return JSON.parse(raw.trim());
 }
 
@@ -37,20 +35,18 @@ const SYSTEM = `你是 octopus 的参谋长（Meta-Agent）。指挥官会给出
 语言：中文。术语用词：收录标准/降噪红线/汇报格式（PRD 规则三件套）。`;
 
 export async function generateChiefDraft(
-  db: Db,
-  llm: LlmPort & { model?: string },
+  llm: MeteredLlmPort,
   input: { name: string; goal: string; now: string },
 ): Promise<ChiefDraft> {
   let lastError = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await llm.chat({
+    const r = await llm.complete({
+      caller: "meta",
+      roleId: null,
       system: SYSTEM,
       user: `幕僚名称：${input.name}\n一句话核心诉求：${input.goal}`,
+      now: input.now,
     });
-    // AD-7：append-only 台账，失败调用也记账
-    db.prepare(
-      "INSERT INTO usage_log (id, caller, role_id, model, input_tokens, output_tokens, created_at) VALUES (?, 'meta', NULL, ?, ?, ?, ?)",
-    ).run(ulid(), llm.model ?? "unknown", r.usage.inputTokens, r.usage.outputTokens, input.now);
 
     try {
       const parsed = ChiefDraftSchema.parse(extractJson(r.text));

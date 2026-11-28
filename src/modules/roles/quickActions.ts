@@ -1,12 +1,12 @@
 import { ulid } from "ulidx";
 import type { Db } from "../../shared/db/connection";
-import type { LlmPort } from "../../shared/ports/llm";
+import type { MeteredLlmPort } from "../../shared/ports";
 
 /**
- * 自定义快捷操作执行（epic-14，FR-6 v2 闭合）：幕僚上下文 + 条情内容 + 操作指令
+ * 自定义快捷操作执行（epic-14，FR-6 v2 闭合）：幕僚上下文 + 情报内容 + 操作指令
  * → 一次 LLM 生成，结果落 quick_action_results（UK item+role+action）——**结果表自身即缓存**，
- * 重复执行零 LLM 成本。计量（AD-7，chief 先例）：caller='meta' 带 role_id，失败也记账。
- * 写者域释疑（memlog 2026-11-25 开题行）：本表写者 = roles 模块（LLM 生成面，chief 同款）。
+ * 重复执行零 LLM 成本（且优先于日预算门控）。计量与预算（AD-3 / AD-7）由 `MeteredLlmPort` 承担。
+ * 写者域释疑（memlog 2026-11-25 开题行）：本表写者 = roles 模块。
  * 无 LLM → 显式报错（route 转 503，FR-9 同款）。
  */
 
@@ -24,7 +24,7 @@ export interface QuickActionResult {
 export async function runQuickAction(
   db: Db,
   deps: {
-    llm: LlmPort & { model?: string };
+    llm: MeteredLlmPort;
     roleId: string;
     itemId: string;
     action: string;
@@ -35,6 +35,8 @@ export async function runQuickAction(
     .prepare("SELECT result FROM quick_action_results WHERE item_id = ? AND role_id = ? AND action = ?")
     .get(deps.itemId, deps.roleId, deps.action) as { result: string } | undefined;
   if (existing) return { action: deps.action, result: existing.result, cached: true };
+
+  if (!deps.llm) throw new Error("快捷操作缺 LLM 端口依赖");
 
   const role = db
     .prepare("SELECT name, compiled_system_prompt FROM roles WHERE id = ? AND is_active = 1")
@@ -50,11 +52,13 @@ export async function runQuickAction(
     .replace("<ACTION>", deps.action);
   const user = `${item.title}\n\n${(item.body_clean ?? "").slice(0, 4000)}`;
 
-  const r = await deps.llm.chat({ system, user });
-  // AD-7：append-only 台账，失败调用也记账（caller=meta 带 role_id——按幕僚计量）
-  db.prepare(
-    "INSERT INTO usage_log (id, caller, role_id, model, input_tokens, output_tokens, created_at) VALUES (?, 'meta', ?, ?, ?, ?, ?)",
-  ).run(ulid(), deps.roleId, deps.llm.model ?? "unknown", r.usage.inputTokens, r.usage.outputTokens, deps.now);
+  const r = await deps.llm.complete({
+    caller: "meta",
+    roleId: deps.roleId,
+    system,
+    user,
+    now: deps.now,
+  });
 
   db.prepare(
     `INSERT INTO quick_action_results (id, item_id, role_id, action, result, created_at)
@@ -68,7 +72,11 @@ export async function runQuickAction(
 }
 
 /** 卡片加载面：该 (item, role) 的全部已有结果（零 LLM）。 */
-export function listQuickActionResults(db: Db, roleId: string, itemId: string): Array<{ action: string; result: string }> {
+export function listQuickActionResults(
+  db: Db,
+  roleId: string,
+  itemId: string,
+): Array<{ action: string; result: string }> {
   return db
     .prepare("SELECT action, result FROM quick_action_results WHERE role_id = ? AND item_id = ? ORDER BY created_at")
     .all(roleId, itemId) as Array<{ action: string; result: string }>;

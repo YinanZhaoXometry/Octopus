@@ -95,8 +95,8 @@ export function failJob(db: Db, id: string, error: string, now: string): void {
  */
 export interface StageDeps {
   fetcher?: import("../../shared/ports/fetcher").FetcherPort;
-  embed?: import("../../shared/ports/embedding").EmbeddingPort | null;
-  llm?: import("../../shared/ports/llm").LlmPort | null;
+  embed?: import("../../shared/ports").MeteredEmbeddingPort | null;
+  llm?: import("../../shared/ports").MeteredLlmPort | null;
   channels?: import("../../shared/ports/push").PushPort[];
 }
 

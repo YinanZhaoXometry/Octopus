@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { openDb, defaultDbPath } from "@/shared/db/connection";
 import { createOpenAILlm } from "@/shared/ports/llm/deepseek";
+import { BudgetPaused, createMeteredLlm } from "@/shared/ports/metering";
 import { runQuickAction, listQuickActionResults } from "@/modules/roles/quickActions";
 
 export const dynamic = "force-dynamic";
@@ -24,8 +25,8 @@ export async function POST(req: Request) {
   if (!b.itemId || !b.roleId || !b.action) {
     return NextResponse.json({ error: "itemId/roleId/action 必填" }, { status: 400 });
   }
-  const llm = createOpenAILlm();
-  if (!llm) {
+  const transport = createOpenAILlm();
+  if (!transport) {
     return NextResponse.json(
       { error: "快捷操作需要 LLM_API_KEY。配置后重试。", code: "llm-not-configured" },
       { status: 503 },
@@ -33,9 +34,18 @@ export async function POST(req: Request) {
   }
   const d = openDb(defaultDbPath());
   try {
-    const r = await runQuickAction(d, { llm, roleId: b.roleId, itemId: b.itemId, action: b.action, now: new Date().toISOString() });
+    const r = await runQuickAction(d, {
+      llm: createMeteredLlm(d, transport),
+      roleId: b.roleId,
+      itemId: b.itemId,
+      action: b.action,
+      now: new Date().toISOString(),
+    });
     return NextResponse.json(r);
   } catch (e) {
+    if (e instanceof BudgetPaused) {
+      return NextResponse.json({ error: e.message, code: "budget-paused" }, { status: 429 });
+    }
     return NextResponse.json({ error: String(e), code: "quick-action-failed" }, { status: 502 });
   } finally {
     d.close();

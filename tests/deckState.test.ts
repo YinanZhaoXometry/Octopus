@@ -141,4 +141,23 @@ describe("setFavoriteMeta 结构化（epic-12：note/tags，command 写者域）
     const n = db.prepare("SELECT COUNT(*) AS n FROM favorites").get() as { n: number };
     expect(n.n).toBe(1);
   });
+
+  it("deckCounts.budgetPaused 经 shared/ports 读取：忽略 aggregate 嵌入消耗，仅当 LLM 调用达上限时置真", async () => {
+    process.env.LLM_DAILY_TOKEN_BUDGET = "100";
+    try {
+      const { ulid } = await import("ulidx");
+      const { deckCounts } = await import("../src/modules/command/deckState");
+      db.prepare(
+        "INSERT INTO usage_log (id, caller, model, input_tokens, output_tokens, created_at) VALUES (?, 'aggregate', 'emb', 500, 0, ?)",
+      ).run(ulid(), NOW);
+      expect(deckCounts(db, NOW).budgetPaused).toBe(false);
+
+      db.prepare(
+        "INSERT INTO usage_log (id, caller, model, input_tokens, output_tokens, created_at) VALUES (?, 'meta', 'llm', 80, 20, ?)",
+      ).run(ulid(), NOW);
+      expect(deckCounts(db, NOW).budgetPaused).toBe(true);
+    } finally {
+      delete process.env.LLM_DAILY_TOKEN_BUDGET;
+    }
+  });
 });

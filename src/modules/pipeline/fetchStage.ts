@@ -37,7 +37,7 @@ export async function runFetchTick(
   db: Db,
   deps: {
     fetcher: FetcherPort;
-    embed?: import("../../shared/ports/embedding").EmbeddingPort | null;
+    embed?: import("../../shared/ports").MeteredEmbeddingPort | null;
     now: string;
   },
 ): Promise<FetchTickResult> {

@@ -60,7 +60,9 @@ describe("aggregate.reembed 补算（epic-7 票 02：429 期降级条目自愈�
     insertItem("i2");
     insertItem("i3", true); // 已有向量：不重嵌
     const { runReembed } = await import("../src/modules/pipeline/reembedStage");
-    const embed = fixtureEmbed();
+    const { createMeteredEmbedding } = await import("../src/shared/ports/metering");
+    const transport = fixtureEmbed();
+    const embed = createMeteredEmbedding(db, transport);
     const r = await runReembed(db, { embed, now: NOW });
     expect(r.reembedded).toBe(2);
     const rows = db.prepare("SELECT id, embedding FROM items ORDER BY id").all() as Array<{ id: string; embedding: unknown }>;
@@ -73,7 +75,7 @@ describe("aggregate.reembed 补算（epic-7 票 02：429 期降级条目自愈�
     // 幂等重跑：无 null → 零调用
     const r2 = await runReembed(db, { embed, now: NOW });
     expect(r2.reembedded).toBe(0);
-    expect(embed.calls()).toBe(1);
+    expect(transport.calls()).toBe(1);
   });
 
   it("块失败跳过该批继续：11 条 → 首批(10)失败、次批(1)成功，部分进度 OK", async () => {
@@ -84,15 +86,16 @@ describe("aggregate.reembed 补算（epic-7 票 02：429 期降级条目自愈�
     }
     for (let i = 0; i < 11; i++) insertItem(`i${i}`);
     const { runReembed } = await import("../src/modules/pipeline/reembedStage");
+    const { createMeteredEmbedding } = await import("../src/shared/ports/metering");
     let calls = 0;
-    const embed = {
+    const embed = createMeteredEmbedding(db, {
       model: "test-embed",
       async embedMany(texts: string[]) {
         calls++;
         if (calls === 1) throw new Error("embedding HTTP 429");
         return { vectors: texts.map(() => Array.from({ length: 2048 }, () => 0.02)), usage: { inputTokens: 5, outputTokens: 0 } };
       },
-    };
+    });
     const r = await runReembed(db, { embed, now: NOW }); // 不得抛
     expect(r.reembedded).toBe(1); // 次批成功
     expect(r.degraded).toBe(10); // 首批降级留待下次
@@ -104,12 +107,14 @@ describe("aggregate.reembed 补算（epic-7 票 02：429 期降级条目自愈�
   it("无 embed 或零 null 条目 → 早退零调用", async () => {
     insertItem("i9", true);
     const { runReembed } = await import("../src/modules/pipeline/reembedStage");
-    const embed = fixtureEmbed();
+    const { createMeteredEmbedding } = await import("../src/shared/ports/metering");
+    const transport = fixtureEmbed();
+    const embed = createMeteredEmbedding(db, transport);
     const r1 = await runReembed(db, { embed: null, now: NOW });
     expect(r1.reembedded).toBe(0);
     const r2 = await runReembed(db, { embed, now: NOW });
     expect(r2.reembedded).toBe(0);
-    expect(embed.calls()).toBe(0);
+    expect(transport.calls()).toBe(0);
   });
 });
 

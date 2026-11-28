@@ -3,6 +3,7 @@ import { openDb, defaultDbPath } from "@/shared/db/connection";
 import { listRoles, saveRole } from "@/modules/roles/service";
 import { generateChiefDraft } from "@/modules/roles/chief";
 import { createOpenAILlm } from "@/shared/ports/llm/deepseek";
+import { BudgetPaused, createMeteredLlm } from "@/shared/ports/metering";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +26,8 @@ export async function PUT(req: Request) {
   if (!body.name || !body.goal) {
     return NextResponse.json({ error: "名称与一句话诉求必填（FR-8 两字段极简创建）" }, { status: 400 });
   }
-  const llm = createOpenAILlm();
-  if (!llm) {
+  const transport = createOpenAILlm();
+  if (!transport) {
     return NextResponse.json(
       { error: "参谋长不可用：未配置 LLM_API_KEY。可改用「手动起草」或配置后重试。", code: "llm-not-configured" },
       { status: 503 },
@@ -34,9 +35,16 @@ export async function PUT(req: Request) {
   }
   const d = db();
   try {
-    const draft = await generateChiefDraft(d, llm, { name: body.name, goal: body.goal, now: new Date().toISOString() });
+    const draft = await generateChiefDraft(createMeteredLlm(d, transport), {
+      name: body.name,
+      goal: body.goal,
+      now: new Date().toISOString(),
+    });
     return NextResponse.json({ draft });
   } catch (e) {
+    if (e instanceof BudgetPaused) {
+      return NextResponse.json({ error: e.message, code: "budget-paused" }, { status: 429 });
+    }
     return NextResponse.json({ error: String(e), code: "generate-failed" }, { status: 502 });
   } finally {
     d.close();

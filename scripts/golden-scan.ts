@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { openDb, defaultDbPath } from "../src/shared/db/connection";
 import { evaluateOne } from "../src/modules/pipeline/evaluator";
 import { createOpenAILlm } from "../src/shared/ports/llm/deepseek";
+import { createMeteredLlm } from "../src/shared/ports/metering";
 
 async function main() {
   const roleId = process.argv[2];
@@ -19,12 +20,13 @@ async function main() {
   }
   const file = process.argv[3] ?? join("golden", `${roleId}.json`);
   const cases = JSON.parse(readFileSync(file, "utf8")) as Array<{ text: string; expectHigh: boolean }>;
-  const llm = createOpenAILlm();
-  if (!llm) {
+  const transport = createOpenAILlm();
+  if (!transport) {
     console.error("需要 LLM_API_KEY（金标扫描是真实评估）。配置后重跑。");
     process.exit(1);
   }
   const db = openDb(defaultDbPath());
+  const llm = createMeteredLlm(db, transport);
   const role = db.prepare("SELECT * FROM roles WHERE id = ?").get(roleId) as any;
   if (!role) {
     console.error(`角色不存在：${roleId}`);
